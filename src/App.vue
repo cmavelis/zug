@@ -6,6 +6,8 @@ import { BOARD_PIXEL_SIZE } from '@/constants';
 import Logo from '@/assets/logo.svg';
 import { useClerkUser } from '@/composables/useClerkUser';
 import { useUser } from '@/composables/useUser';
+import NotificationToggle from '@/components/NotificationToggle.vue';
+import { usePushSubscriptionSync } from '@/composables/usePushNotifications';
 
 const squareSize = BOARD_PIXEL_SIZE + 'px';
 const root = document.querySelector(':root');
@@ -14,6 +16,7 @@ root.style.setProperty('--square-size', squareSize);
 // initialize clerk composable
 useClerkUser();
 const { userName } = useUser();
+usePushSubscriptionSync();
 </script>
 
 <template>
@@ -25,6 +28,7 @@ const { userName } = useUser();
         <RouterLink to="/how-to-play">How To Play</RouterLink>
         <RouterLink to="/about">About</RouterLink>
         <span v-if="userName">{{ userName }}</span>
+        <NotificationToggle v-if="userName" />
 
         <div>
           <SignedOut>

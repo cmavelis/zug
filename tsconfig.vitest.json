@@ -1,6 +1,6 @@
 {
   "extends": "./tsconfig.app.json",
-  "exclude": [],
+  "exclude": ["src/sw.ts"],
   "compilerOptions": {
     "composite": true,
     "esModuleInterop": true,

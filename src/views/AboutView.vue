@@ -19,6 +19,11 @@
         Now, I feel like it's interesting enough that I'm committed to making it
         good in its own right. I hope you like it!
       </p>
+      <br />
+      <p>
+        Notifications not working?
+        <RouterLink to="/push-test">Test push notifications</RouterLink>
+      </p>
     </section>
   </main>
 </template>

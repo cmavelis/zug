@@ -51,7 +51,7 @@ const setGuestData = (payload: LocalStorageGuest) => {
   localStorage.setItem(guestKey, JSON.stringify(payload));
 };
 
-const getGuestData = (): LocalStorageGuest | null => {
+export const getGuestData = (): LocalStorageGuest | null => {
   const data = localStorage.getItem(guestKey);
   if (data) {
     return JSON.parse(data);

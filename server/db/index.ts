@@ -43,6 +43,21 @@ export const UserMatch = sequelize.define('UserMatch', {
   },
   lastPoke: { type: DataTypes.DATE, allowNull: true },
 });
+
+// one row per browser/device a user has enabled push notifications on
+export const PushSubscription = sequelize.define('PushSubscription', {
+  id: {
+    type: DataTypes.UUID,
+    primaryKey: true,
+    defaultValue: DataTypes.UUIDV4,
+  },
+  endpoint: { type: DataTypes.TEXT, allowNull: false, unique: true },
+  p256dh: { type: DataTypes.STRING, allowNull: false },
+  auth: { type: DataTypes.STRING, allowNull: false },
+});
+User.hasMany(PushSubscription, { onDelete: 'CASCADE' });
+PushSubscription.belongsTo(User);
+
 Match.belongsToMany(User, { through: UserMatch });
 User.belongsToMany(Match, { through: UserMatch });
 export const dbInitialized = sequelize

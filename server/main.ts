@@ -18,6 +18,14 @@ import { JwtPayload } from 'jsonwebtoken';
 import { messageDiscordUser } from './discordBot';
 import { generateGuestUsername } from './guestUser';
 import { getPlayersEnteringPlanning } from './notifications';
+import {
+  getVapidPublicKey,
+  isSubscriptionJSON,
+  removeSubscription,
+  saveSubscription,
+  sendPushToUser,
+  type PushPayload,
+} from './push';
 
 // src/game uses lodash named imports, which only work when loaded as CommonJS
 // TODO: switch to lodash-es
@@ -46,10 +54,15 @@ const getDiscordFromClerk = async (clerkUserId: string) => {
   return discordAccount && discordAccount.externalId;
 };
 
-// Helper function to send Discord notification to a player
+interface PlayerNotification {
+  discordMessage: string;
+  push: PushPayload;
+}
+
+// Send a Discord DM and/or web push notification to a player
 const notifyPlayer = async (
   playerName: string,
-  message: string,
+  notification: PlayerNotification,
   logContext: string,
 ) => {
   if (!playerName) return;
@@ -63,17 +76,24 @@ const notifyPlayer = async (
       return;
     }
 
-    const discordId = await getDiscordFromClerk(user.clerkId);
+    const pushCount = await sendPushToUser(user.id, notification.push);
+    if (pushCount) {
+      console.debug(
+        `${logContext} push sent to ${user.name} on ${pushCount} device(s)`,
+      );
+    }
+
+    const discordId = user.clerkId && (await getDiscordFromClerk(user.clerkId));
     if (!discordId) {
       console.debug(
-        `${logContext} notification skipped: user ${user.name} has no Discord account linked`,
+        `${logContext} discord skipped: user ${user.name} has no Discord account linked`,
       );
       return;
     }
 
     await messageDiscordUser({
       id: discordId,
-      message,
+      message: notification.discordMessage,
     });
 
     console.debug(`${logContext} discord message sent to ${user.name}`);
@@ -99,13 +119,20 @@ Match.beforeUpsert(async (created) => {
       for (const p of [0, 1]) {
         const player = oldMatch.players[p];
         const otherPlayer = oldMatch.players[p === 0 ? 1 : 0];
-        const message = `Your match with ${
-          otherPlayer.name
-        } has finished. See how it ended: ${makeMatchURL({
-          matchID: created.id,
-        })}`;
-
-        notifyPlayer(player.name, message, 'match end');
+        const url = makeMatchURL({ matchID: created.id });
+        notifyPlayer(
+          player.name,
+          {
+            discordMessage: `Your match with ${otherPlayer.name} has finished. See how it ended: ${url}`,
+            push: {
+              title: 'Match finished',
+              body: `Your match with ${otherPlayer.name} has finished. See how it ended!`,
+              url,
+              tag: `match-${created.id}`,
+            },
+          },
+          'match end',
+        );
       }
       return; // Don't check for turn changes when game has ended
     }
@@ -120,11 +147,20 @@ Match.beforeUpsert(async (created) => {
       const player = oldMatch.players[p];
       if (!player.isConnected) {
         const otherPlayer = oldMatch.players[p === 0 ? 1 : 0];
-        const message = `It's your turn against ${
-          otherPlayer.name
-        }: \n ${makeMatchURL({ matchID: created.id })}`;
-
-        notifyPlayer(player.name, message, 'turn change');
+        const url = makeMatchURL({ matchID: created.id });
+        notifyPlayer(
+          player.name,
+          {
+            discordMessage: `It's your turn against ${otherPlayer.name}: \n ${url}`,
+            push: {
+              title: 'Your turn',
+              body: `It's your turn against ${otherPlayer.name}`,
+              url,
+              tag: `match-${created.id}`,
+            },
+          },
+          'turn change',
+        );
       } else {
         console.debug(`player ${player.name} is connected, not notifying`);
       }
@@ -303,6 +339,53 @@ server.router.post(
     };
   },
 );
+
+server.router.get('/api/push/public-key', async (ctx) => {
+  const publicKey = getVapidPublicKey();
+  if (!publicKey) {
+    ctx.throw(503, 'Push notifications are not configured');
+  }
+  ctx.body = { publicKey };
+});
+
+server.router.post('/api/push/subscribe', koaBody(), async (ctx) => {
+  const user = await getUserFromAuthHeader(ctx.request.headers.authorization);
+  if (!user) {
+    ctx.throw(401, 'Not signed in');
+  }
+  const { subscription } = ctx.request.body ?? {};
+  if (!isSubscriptionJSON(subscription)) {
+    ctx.throw(400, 'Invalid push subscription');
+  }
+  await saveSubscription(user.id, subscription);
+  ctx.status = 201;
+  ctx.body = { ok: true };
+});
+
+// Sends a test notification to the caller's own devices (used by /push-test)
+server.router.post('/api/push/test', async (ctx) => {
+  const user = await getUserFromAuthHeader(ctx.request.headers.authorization);
+  if (!user) {
+    ctx.throw(401, 'Not signed in');
+  }
+  const sent = await sendPushToUser(user.id, {
+    title: 'zug test notification',
+    body: `Hi ${user.name}, push notifications are working!`,
+    url: '/push-test',
+    tag: 'push-test',
+  });
+  ctx.body = { sent };
+});
+
+server.router.post('/api/push/unsubscribe', koaBody(), async (ctx) => {
+  const { endpoint } = ctx.request.body ?? {};
+  if (typeof endpoint !== 'string') {
+    ctx.throw(400, 'endpoint is required');
+  }
+  // knowing the endpoint URL is proof enough that this browser owns it
+  await removeSubscription(endpoint);
+  ctx.body = { ok: true };
+});
 
 interface MatchContext extends Koa.Context {
   body: LobbyAPI.JoinedMatch;
@@ -487,7 +570,14 @@ server.router.post('/games/:name/:id/poke', koaBody(), async (ctx) => {
   const nowDate = new Date();
 
   if (!lastPoke || nowDate - lastPokeDate > POKE_TIMEOUT) {
-    const discordId = await getDiscordFromClerk(user.clerkId);
+    await sendPushToUser(user.id, {
+      title: 'Your move!',
+      body: 'Your opponent is reminding you to make a move',
+      url: makeMatchURL({ matchID }),
+      tag: `match-${matchID}`,
+    });
+
+    const discordId = user.clerkId && (await getDiscordFromClerk(user.clerkId));
     if (discordId) {
       await messageDiscordUser({
         id: discordId,
