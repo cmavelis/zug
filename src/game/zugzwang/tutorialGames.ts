@@ -85,21 +85,21 @@ export const fullOneMoveTutorial: ZugGameObject = {
         ...setupData?.config,
         piecePriorityOptions: [1, 2, 3, 4],
         expectedNumberOrders: {
-          0: 4,
-          1: 0,
+          0: 0,
+          1: 4,
         },
         expectedNumberPieces: {
-          0: 4,
-          1: 0,
+          0: 0,
+          1: 4,
         },
       },
-      piecesToPlace: { 0: [1], 1: [] },
+      piecesToPlace: { 0: [], 1: [1] },
       initialState: {
         boardNotation: zb`
-         |--|--|--|a2|
-         |--|--|a3|--|
-         |--|a4|--|--|
          |--|--|--|--|
+         |--|b4|--|--|
+         |--|--|b3|--|
+         |--|--|--|b2|
         `,
       },
     };
@@ -107,7 +107,7 @@ export const fullOneMoveTutorial: ZugGameObject = {
   },
   endIf: ({ ctx }) => {
     if (ctx.turn > 1) {
-      return { winner: 0 };
+      return { winner: 1 };
     }
   },
 };

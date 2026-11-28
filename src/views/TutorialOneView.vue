@@ -19,19 +19,19 @@ const boardStateOne = useZugClient('0', fullOneMoveTutorial);
 const boardStateTwo = useZugClient('1', fullOneMoveTutorial);
 
 // automatically end turn for empty player 2 slot
-watch(boardStateOne.gameState, (gameState) => {
+watch(boardStateTwo.gameState, (gameState) => {
   const { ctx } = gameState;
   if (!ctx.activePlayers) {
     return;
   }
-  if (ctx.activePlayers[1] == 'planning') {
-    boardStateTwo.client.moves.endTurn();
+  if (ctx.activePlayers[0] == 'planning') {
+    boardStateOne.client.moves.endTurn();
   }
 });
 
-const gameOver = computed(() => boardStateOne.gameState.ctx.gameover);
+const gameOver = computed(() => boardStateTwo.gameState.ctx.gameover);
 const scoringText = computed(() => {
-  const score = boardStateOne.gameState.G.score[0];
+  const score = boardStateTwo.gameState.G.score[1];
   let text = `You scored ${score}.`;
   switch (score) {
     case 1:
@@ -46,12 +46,12 @@ const scoringText = computed(() => {
   return text;
 });
 const { boardState, isActiveTurn, replayLastTurn } = useMatchHistory({
-  gameState: boardStateOne.gameState,
-  matchClientOne: boardStateOne,
+  gameState: boardStateTwo.gameState,
+  matchClientOne: boardStateTwo,
 });
 const { showSolution, handleShowSolution } = useTutorialSolution(
-  boardStateOne,
-  'a2pSW,a3mS,a4pN,a1r1',
+  boardStateTwo,
+  'b2pNW,b3mN,b4pS,b1r1',
 );
 </script>
 
@@ -77,12 +77,12 @@ const { showSolution, handleShowSolution } = useTutorialSolution(
     <Button @click="handleShowSolution()" label="Show solution"></Button>
     <BoardComponent
       v-if="boardState"
-      :client="boardStateOne.client"
+      :client="boardStateTwo.client"
       :state="boardState"
-      :ctx="boardStateOne.gameState.ctx"
-      :config="boardStateOne.gameState.G.config"
-      :playerID="boardStateOne.playerID.value"
-      :showOrders="boardStateOne.showOrders.value"
+      :ctx="boardStateTwo.gameState.ctx"
+      :config="boardStateTwo.gameState.G.config"
+      :playerID="boardStateTwo.playerID.value"
+      :showOrders="boardStateTwo.showOrders.value"
       :isActiveTurn="isActiveTurn"
     />
     <section v-if="showSolution" class="md-content">
