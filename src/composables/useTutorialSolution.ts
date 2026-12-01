@@ -7,6 +7,11 @@ export const useTutorialSolution = (
 ) => {
   const showSolution = ref(false);
   const handleShowSolution = () => {
+    // remove any existing orders
+    const existingOrders: any[] =
+      boardState.gameState.G.orders[boardState.client.playerID];
+    existingOrders.forEach(boardState.client.moves.removeLastOrder);
+
     const solutionOrders = createOrdersFromString(
       boardState.gameState.G,
       solutionString,
@@ -15,6 +20,8 @@ export const useTutorialSolution = (
       boardState.client.moves.addOrder(solutionOrder);
     });
     showSolution.value = true;
+
+    boardState.client.moves.endTurn();
   };
   return { showSolution, handleShowSolution };
 };
