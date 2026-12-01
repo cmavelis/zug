@@ -63,18 +63,20 @@ const { showSolution, handleShowSolution } = useTutorialSolution(
   </section>
   <br />
   <section class="layout">
-    <Button
-      @click="replayLastTurn()"
-      label="Animate moves"
-      :disabled="!gameOver"
-    />
-    <Button
-      @click="router.go(0)"
-      label="Reset tutorial"
-      :disabled="!gameOver"
-      severity="secondary"
-    ></Button>
-    <Button @click="handleShowSolution()" label="Show solution"></Button>
+    <div class="p-buttonset">
+      <Button
+        @click="replayLastTurn()"
+        label="Animate moves"
+        :disabled="!gameOver"
+      />
+      <Button
+        @click="router.go(0)"
+        label="Reset tutorial"
+        :disabled="!gameOver"
+        severity="secondary"
+      ></Button>
+      <Button @click="handleShowSolution()" label="Show solution"></Button>
+    </div>
     <BoardComponent
       v-if="boardState"
       :client="boardStateTwo.client"
