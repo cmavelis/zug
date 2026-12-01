@@ -1,4 +1,5 @@
 - In this tutorial, your pieces are already positioned on the board, but you have no opponent.
-- Click a piece on the board or the **place** action button to the side to assign all available actions.
+- Click a piece on the board or the **place** action button to assign all available actions.
 - Click **End Turn** when you're ready, and then **Animate Moves** to see the result
-- Use your piece **priority** to score a point (or two!)
+- Score a point for each piece on the last row at the end of the turn. Can you score two?
+- Remember: Pieces act in **priority** order. First 1, then 2, etc.
