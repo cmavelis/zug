@@ -11,7 +11,7 @@ interface MatchHistoryProps {
 }
 
 interface AnimateTurnArgs {
-  startTurn?: number;
+  startTurn: number;
   stepsBeforeEnd?: number;
   speedInMs?: number;
 }
@@ -56,7 +56,9 @@ export function useMatchHistory({
       incrementHistoryStep();
     }
   }
-  function replayLastTurn(animateTurnArgs: AnimateTurnArgs = {}) {
+  function replayLastTurn(
+    animateTurnArgs: Omit<AnimateTurnArgs, 'startTurn'> = {},
+  ) {
     if (!gameState.ctx.gameover) {
       matchClientOne.client.moves.markTurnSeen();
     }

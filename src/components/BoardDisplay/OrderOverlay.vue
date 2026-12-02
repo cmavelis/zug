@@ -92,7 +92,7 @@ const lineColor = computed(() => {
       :fill="lineColor"
     ></circle>
     <text
-      v-if="props.order.type == 'score'"
+      v-if="points !== null && props.order.type === 'score'"
       :x="points.x1 + svgOffset - 25"
       :y="points.y1 + svgOffset - 20"
       font-weight="700"

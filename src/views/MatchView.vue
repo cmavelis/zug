@@ -397,7 +397,7 @@ getNotificationSound(store.zugUsername).then((notificationSound) => {
         <span class="p-buttonset nowrap">
           <ButtonStepper
             icon="pi pi-caret-right"
-            @click="animateTurn(historyTurn)"
+            @click="animateTurn({ startTurn: historyTurn })"
           />
           <ButtonStepper
             icon="pi pi-step-forward"
