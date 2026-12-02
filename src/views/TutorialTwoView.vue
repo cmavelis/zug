@@ -66,7 +66,7 @@ const { showSolution, handleShowSolution } = useTutorialSolution(
   <section class="layout">
     <div class="p-buttonset">
       <Button
-        @click="replayLastTurn()"
+        @click="replayLastTurn({ stepsBeforeEnd: 2, speedInMs: 1000 })"
         label="Animate moves"
         :disabled="!gameOver"
       />
