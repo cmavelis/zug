@@ -18,13 +18,13 @@ const router = useRouter();
 const boardStateOne = useZugClient('0', blockAndScoreTutorial);
 const boardStateTwo = useZugClient('1', blockAndScoreTutorial);
 
-// automatically end turn for empty player 2 slot
+// automatically end turn for empty player 1 slot
 watch(boardStateOne.gameState, (gameState) => {
   const { ctx } = gameState;
   if (!ctx.activePlayers) {
     return;
   }
-  if (ctx.activePlayers[0] == 'resolution') {
+  if (ctx.activePlayers[1] == 'planning') {
     boardStateTwo.client.moves.endTurn();
   }
 });

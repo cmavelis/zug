@@ -16,8 +16,8 @@
     "type-check-watch": "vue-tsc --noEmit -p tsconfig.vitest.json --composite false -w",
     "lint": "eslint . --ext .vue,.js,.jsx,.cjs,.mjs,.ts,.tsx,.cts,.mts --fix --ignore-path .gitignore",
     "server:dev": "nodemon --exec tsx server/main.ts --watch server/main.ts --watch src/",
-    "server:prod": "tsx server/main.ts",
-    "start": "npm run server:prod",
+    "server:prod": "node --import tsx server/main.ts",
+    "start": "node --import tsx server/main.ts",
     "cy:open": "cypress open --e2e",
     "cy:run": "cypress run --e2e",
     "test:e2e": "start-server-and-test dev http://localhost:5173 cy:run"
