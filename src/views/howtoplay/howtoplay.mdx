@@ -18,13 +18,13 @@ import ExampleBoard from '@/views/howtoplay/ExampleBoard.vue';
   - Move diagonal <span class="pi pi-arrow-up-right" />
   - Push straight <span class="zi zi-arrow-up-flat" />
   - Push diagonal <span class="zi zi-arrow-up-right-flat" />
-- A **move** action will try to move your piece in that direction. If blocked, nothing happens.
+- A **move** action will try to move your piece in the target direction. If blocked, nothing happens.
   - **Move** actions can only move a piece toward the opponent's back row
-- A **push**ing piece won't move, but pushes away pieces in the chosen direction
+- A **push**ing piece won't move, but pushes away pieces in the target direction
 
 ## 2. Resolution phase
 
-- When both players end their **planning** phase, the actions are **resolved** using a **priority** system
+- When both players end their **planning** phase, all actions are **resolved** using a **priority** system
 - Pieces act in **priority** order, indicated by their number
   - Pieces with a 1 go first, then 2, etc.
 - Actions from two pieces with the same **priority** happen in order of the _action_'s priority. Here is the action priority order:
@@ -38,8 +38,8 @@ import ExampleBoard from '@/views/howtoplay/ExampleBoard.vue';
 ## 3. Scoring and removal
 
 - At the end of the **resolution** phase, any of your pieces in the opponent's back row score you a point!
-  - Pieces that are **pushed** or **move** off the back row before the end of **resolution** do NOT score a point.
-  - If you're playing as orange, the **back row** is made up of the highlighted squares shown here:
+- Pieces that leave the back row before the end of **resolution** do NOT score a point.
+- The **back row** is the opposite side of the board from where your pieces start. For example, player 1 would score their pieces in the highlighted squares:
 <ExampleBoard showPlayerTwo={false} highlightBackRow={true}/>
 - Pieces that scored a point or are off the board at the end of **resolution** are removed from play
 
