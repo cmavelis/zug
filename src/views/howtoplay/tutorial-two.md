@@ -1,4 +1,4 @@
 - This is an example of what a real game might look like several turns in.
-- On this board you are player 1: starting from the top of the board and attacking downward.
+- On this board you are player 1: you are starting from the top of the board and attacking downward.
 - Your opponent will try to **score** this turn! Predict their moves to stop them from scoring.
 - **BONUS**: Score your own piece on the left side of the board.
