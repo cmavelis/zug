@@ -37,6 +37,7 @@ interface BoardProps {
   playerID: number | null; // null for spectator
   showOrders: boolean;
   isActiveTurn: boolean;
+  endTurnCallback?: () => void;
 }
 
 const selectedPiece: Ref<undefined | number> = ref(undefined);
@@ -337,6 +338,9 @@ const handleEndTurn = () => {
   endTurnMessage.value = '';
 
   props.client.moves.endTurn();
+  if (props.endTurnCallback) {
+    props.endTurnCallback();
+  }
 };
 
 const handleCancelAction = (pieceID: number) => {
@@ -480,7 +484,10 @@ onUnmounted(() => {
                 pieceToPlace === piecePriority &&
                 props.playerID === 0
               "
-              class="player-one-piece"
+              :class="{
+                'player-one-piece': true,
+                'halo-box': props.isActiveTurn,
+              }"
               @click="handlePlaceButtonClick(piecePriority)"
             />
           </div>
@@ -512,7 +519,10 @@ onUnmounted(() => {
                 pieceToPlace === piecePriority &&
                 props.playerID === 1
               "
-              class="player-two-piece"
+              :class="{
+                'player-two-piece': true,
+                'halo-box': props.isActiveTurn,
+              }"
               @click="handlePlaceButtonClick(piecePriority)"
             />
           </div>

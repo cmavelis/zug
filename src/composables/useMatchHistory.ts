@@ -10,6 +10,12 @@ interface MatchHistoryProps {
   matchClientOne: SimulChessClient;
 }
 
+interface AnimateTurnArgs {
+  startTurn: number;
+  stepsBeforeEnd?: number;
+  speedInMs?: number;
+}
+
 export function useMatchHistory({
   gameState,
   route,
@@ -36,16 +42,32 @@ export function useMatchHistory({
 
   const sleep = (delay: number) =>
     new Promise((resolve) => setTimeout(resolve, delay));
-  async function animateTurn(startTurn: number) {
-    while (historyTurn.value === startTurn) {
-      await sleep(800);
+  async function animateTurn({
+    startTurn,
+    stepsBeforeEnd = 0,
+    speedInMs = 800,
+  }: AnimateTurnArgs) {
+    while (
+      historyTurn.value === startTurn &&
+      historyTurnStep.value <=
+        gameState.G.history[startTurn - 1].length - stepsBeforeEnd
+    ) {
+      await sleep(speedInMs);
       incrementHistoryStep();
     }
   }
-  function replayLastTurn() {
-    matchClientOne.client.moves.markTurnSeen();
+  function replayLastTurn(
+    animateTurnArgs: Omit<AnimateTurnArgs, 'startTurn'> = {},
+  ) {
+    if (!gameState.ctx.gameover) {
+      matchClientOne.client.moves.markTurnSeen();
+    }
     setHistoryTurn(gameState.G.history.length);
-    animateTurn(gameState.G.history.length);
+    setHistoryStep(1);
+    return animateTurn({
+      startTurn: gameState.G.history.length,
+      ...animateTurnArgs,
+    });
   }
 
   const gameLastTurn = computed(() => {
