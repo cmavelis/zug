@@ -104,8 +104,8 @@ const placeActionSquares = getValidSquaresForOrder({
         <div>
           <p>priority: {{ ORDER_PRIORITIES.place }}</p>
           <p>
-            For each of your pieces that are missing, you may place a new piece
-            on your home row during your turn. If there is a piece in that
+            For each of your pieces that are missing, you must place a new piece
+            on your back row during planning. If there is a piece in that
             square,
             <strong>both will be destroyed!</strong>
           </p>

@@ -1,4 +1,5 @@
 import {RouterLink} from 'vue-router';
+import ExampleBoard from '@/views/howtoplay/ExampleBoard.vue';
 
 ## Overview
 
@@ -6,21 +7,24 @@ import {RouterLink} from 'vue-router';
 - Your actions happen at the same time as your opponent's. Anticipate their moves to come out ahead!
 - Get a piece to the opponent's back row **4 times** to win!
 
-## 1. Your turn
+<ExampleBoard/>
 
-- On your turn, you must assign an action to each of your pieces
+## 1. Planning phase
+
+- You and your opponent are planning your actions at the same time, in secret.
+- During **planning**, you must assign an action to each of your pieces.
 - There are 4 main actions:
   - Move straight <span class="pi pi-arrow-up" />
   - Move diagonal <span class="pi pi-arrow-up-right" />
   - Push straight <span class="zi zi-arrow-up-flat" />
   - Push diagonal <span class="zi zi-arrow-up-right-flat" />
-- A **move** action will try to move your piece in that direction. If blocked, nothing happens
+- A **move** action will try to move your piece in that direction. If blocked, nothing happens.
+  - **Move** actions can only move a piece toward the opponent's back row
 - A **push**ing piece won't move, but pushes away pieces in the chosen direction
 
-## 2. Turn resolution
+## 2. Resolution phase
 
-- You and your opponent are deciding on your actions at the same time, in secret!
-- Once you each decide on your actions, and have ended your turn, the actions are **resolved** using a **priority** system
+- When both players end their **planning** phase, the actions are **resolved** using a **priority** system
 - Pieces act in **priority** order, indicated by their number
   - Pieces with a 1 go first, then 2, etc.
 - Actions from two pieces with the same **priority** happen in order of the _action_'s priority. Here is the action priority order:
@@ -31,14 +35,22 @@ import {RouterLink} from 'vue-router';
   - <span class="pi pi-download" /> Place
 - Use priority to your advantage and to create winning combos!
 
-## 3. Replacing pieces
+## 3. Scoring and removal
 
-- When a piece ends the turn off the board, or in the scoring zone, it is removed.
+- At the end of the **resolution** phase, any of your pieces in the opponent's back row score you a point!
+  - Pieces that are **pushed** or **move** off the back row before the end of **resolution** do NOT score a point.
+  - If you're playing as orange, the **back row** is made up of the highlighted squares shown here:
+<ExampleBoard showPlayerTwo={false} highlightBackRow={true}/>
+- Pieces that scored a point or are off the board at the end of **resolution** are removed from play
+
+## 4. Replacing pieces
+
 - The **place** <span class="pi pi-download" /> action is used to replace any missing pieces during **planning**
-- You must **place** enough new pieces on your back row to bring you back up to 4 every turn
+- You must **place** enough new pieces on your back row to bring you back up to 4
 - **Placing** a piece on top of another piece will remove both during **resolution**!
 
-## 4. Try it out!
+## 5. Try it out!
 
-- This will all become clearer after playing through a couple of games. Come back to this page for reference, but go ahead and send me a game invite. Happy to answer any questions :)
-- Or try a tutorial: <RouterLink to="/tutorial/1">(Work in progress)</RouterLink>
+- Try the <RouterLink to="/tutorial/1">tutorial</RouterLink> scenarios for practice!
+- Otherwise, this will all become clearer after playing through a couple of games.
+- Come back to this page for reference, but go ahead and send me a game invite. Happy to answer any questions :)
