@@ -37,6 +37,7 @@ interface BoardProps {
   playerID: number | null; // null for spectator
   showOrders: boolean;
   isActiveTurn: boolean;
+  endTurnCallback?: () => void;
 }
 
 const selectedPiece: Ref<undefined | number> = ref(undefined);
@@ -337,6 +338,9 @@ const handleEndTurn = () => {
   endTurnMessage.value = '';
 
   props.client.moves.endTurn();
+  if (props.endTurnCallback) {
+    props.endTurnCallback();
+  }
 };
 
 const handleCancelAction = (pieceID: number) => {

@@ -49,6 +49,10 @@ const { boardState, isActiveTurn, replayLastTurn } = useMatchHistory({
   gameState: boardStateTwo.gameState,
   matchClientOne: boardStateTwo,
 });
+const handleReplayLastTurn = () => {
+  replayLastTurn({ stepsBeforeEnd: 2, speedInMs: 1000 });
+};
+
 const { showSolution, handleShowSolution } = useTutorialSolution(
   boardStateTwo,
   'b2pNW,b3mN,b4pS,b1r1',
@@ -65,8 +69,8 @@ const { showSolution, handleShowSolution } = useTutorialSolution(
   <section class="layout">
     <div class="p-buttonset">
       <Button
-        @click="replayLastTurn({ stepsBeforeEnd: 2, speedInMs: 1000 })"
-        label="Animate moves"
+        @click="handleReplayLastTurn()"
+        label="Animate turn"
         :disabled="!gameOver"
       />
       <Button
@@ -86,6 +90,7 @@ const { showSolution, handleShowSolution } = useTutorialSolution(
       :playerID="boardStateTwo.playerID.value"
       :showOrders="boardStateTwo.showOrders.value"
       :isActiveTurn="isActiveTurn"
+      :endTurnCallback="handleReplayLastTurn"
     />
     <section v-if="showSolution" class="md-content">
       <SolutionContent></SolutionContent>
