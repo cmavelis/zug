@@ -52,6 +52,9 @@ jobs:
           --health-retries 10
     env:
       E2E_DATABASE_URL: postgres://postgres:postgres@postgres:5432/zug
+      # placeholder (base64 of a made-up Clerk domain) so the app starts;
+      # the e2e tests block Clerk and play as guests
+      VITE_CLERK_PUBLISHABLE_KEY: pk_test_ZXhhbXBsZS5jbGVyay5hY2NvdW50cy5kZXYk
     steps:
     - uses: actions/checkout@v4
     - uses: actions/setup-node@v4
