@@ -15,8 +15,11 @@ coverage
 *.local
 .env
 
-/cypress/videos/
-/cypress/screenshots/
+# playwright
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/
 
 # Editor directories and files
 .vscode/*

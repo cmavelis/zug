@@ -1,0 +1,42 @@
+# After a deploy, check the live site with the @smoke e2e tests: pages load,
+# the tutorials play through, and a new match renders.
+name: Deploy smoke test
+
+on:
+  # Railway reports deploys to GitHub as deployments
+  deployment_status:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: Site to test
+        required: true
+        default: https://zug-dev.up.railway.app
+
+jobs:
+  smoke:
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.deployment_status.state == 'success' }}
+    runs-on: ubuntu-latest
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.2-noble
+      options: --ipc=host
+    env:
+      BASE_URL: ${{ inputs.url || github.event.deployment_status.environment_url || github.event.deployment_status.target_url }}
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        ref: ${{ github.event.deployment.sha || github.sha }}
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 24.x
+        cache: 'npm'
+    - run: npm ci
+    - run: echo "Testing $BASE_URL"
+    - run: npx playwright test --grep @smoke
+    - uses: actions/upload-artifact@v4
+      if: ${{ !cancelled() }}
+      with:
+        name: smoke-report
+        path: |
+          playwright-report/
+          test-results/
+        retention-days: 14
