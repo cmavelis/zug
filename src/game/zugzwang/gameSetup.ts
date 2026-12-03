@@ -45,7 +45,7 @@ export const gameSetup = (
     players: Object.fromEntries(
       [0, 1].map((i) => [i, { seenLatestTurn: true }]),
     ),
-    piecesToPlace: setupData.piecesToPlace || {},
+    piecesToPlace: setupData.piecesToPlace || { 0: [], 1: [] },
   };
 
   // use custom starting board

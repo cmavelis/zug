@@ -108,8 +108,8 @@ const piecesWithoutActions = computed(() => {
 const piecesToPlaceSorted = computed(() => {
   const piecesToPlace = props.state.piecesToPlace || { 0: [], 1: [] };
   return {
-    0: [...piecesToPlace[0]].sort(),
-    1: [...piecesToPlace[1]].sort(),
+    0: [...(piecesToPlace[0] ?? [])].sort(),
+    1: [...(piecesToPlace[1] ?? [])].sort(),
   };
 });
 
