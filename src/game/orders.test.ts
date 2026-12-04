@@ -350,3 +350,111 @@ test('diagonal move blocked when another piece has not left target space', () =>
   expect(finalPiece1?.position).toEqual({ x: 1, y: 1 });
   expect(finalPiece2?.position).toEqual({ x: 2, y: 1 });
 });
+
+test('diagonal move blocked when the occupant moves diagonally out in a LATER step', () => {
+  // Found in a practice game: piece 1 (priority 3) moved diagonally into
+  // piece 2's square because piece 2 also had a diagonal move -- but piece 2
+  // (priority 4) only moves in a later step, so both were destroyed.
+  const piece1 = makeTestPiece({
+    id: 1,
+    position: { x: 1, y: 1 },
+    owner: 0,
+    priority: 3,
+  });
+  const piece2 = makeTestPiece({
+    id: 2,
+    position: { x: 2, y: 2 },
+    owner: 1,
+    priority: 4,
+  });
+  const cells = new Array(16).fill(null);
+  cells[5] = 1; // (1,1)
+  cells[10] = 2; // (2,2)
+
+  const G = makeTestGame({
+    pieces: [piece1, piece2],
+    cells,
+    orders: {
+      0: [
+        makeTestOrder({
+          type: 'move-diagonal',
+          sourcePieceId: 1,
+          toTarget: { x: 1, y: 1 }, // (1,1) -> (2,2)
+          owner: 0,
+        }),
+      ],
+      1: [
+        makeTestOrder({
+          type: 'move-diagonal',
+          sourcePieceId: 2,
+          toTarget: { x: 1, y: -1 }, // (2,2) -> (3,1)
+          owner: 1,
+        }),
+      ],
+    },
+  });
+
+  const resultG = orderResolver({ G });
+
+  // piece 1 is blocked; piece 2 then moves away in its own step
+  expect(resultG.pieces.find((p) => p.id === 1)?.position).toEqual({
+    x: 1,
+    y: 1,
+  });
+  expect(resultG.pieces.find((p) => p.id === 2)?.position).toEqual({
+    x: 3,
+    y: 1,
+  });
+});
+
+test('diagonal move allowed when the occupant moves diagonally out in the SAME step', () => {
+  const piece1 = makeTestPiece({
+    id: 1,
+    position: { x: 1, y: 1 },
+    owner: 0,
+    priority: 3,
+  });
+  const piece2 = makeTestPiece({
+    id: 2,
+    position: { x: 2, y: 2 },
+    owner: 1,
+    priority: 3,
+  });
+  const cells = new Array(16).fill(null);
+  cells[5] = 1; // (1,1)
+  cells[10] = 2; // (2,2)
+
+  const G = makeTestGame({
+    pieces: [piece1, piece2],
+    cells,
+    orders: {
+      0: [
+        makeTestOrder({
+          type: 'move-diagonal',
+          sourcePieceId: 1,
+          toTarget: { x: 1, y: 1 }, // (1,1) -> (2,2)
+          owner: 0,
+        }),
+      ],
+      1: [
+        makeTestOrder({
+          type: 'move-diagonal',
+          sourcePieceId: 2,
+          toTarget: { x: 1, y: -1 }, // (2,2) -> (3,1)
+          owner: 1,
+        }),
+      ],
+    },
+  });
+
+  const resultG = orderResolver({ G });
+
+  expect(resultG.pieces.find((p) => p.id === 1)?.position).toEqual({
+    x: 2,
+    y: 2,
+  });
+  expect(resultG.pieces.find((p) => p.id === 2)?.position).toEqual({
+    x: 3,
+    y: 1,
+  });
+});

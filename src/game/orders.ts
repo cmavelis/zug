@@ -131,6 +131,8 @@ export function orderResolver({ G }: { G: GObject }) {
   // TODO: validate # of orders. see https://discord.com/channels/1123769624719265922/1123769625168072714/1379887672029483211
   let turnHistory: GameStateHistory[] = [];
   let orderPairs: (Order | null)[][];
+  // the orders resolving in the current step (resolve simultaneously)
+  let ordersInStep: (Order | null)[] = [];
 
   // add history step with all orders
   turnHistory.push(
@@ -153,6 +155,7 @@ export function orderResolver({ G }: { G: GObject }) {
   const numberOrders = orderPairs.length;
   for (let i = 0; i < numberOrders; i++) {
     const ordersToResolve = orderPairs[i];
+    ordersInStep = ordersToResolve;
 
     // for history
     const ordersUsed = {
@@ -361,10 +364,11 @@ export function orderResolver({ G }: { G: GObject }) {
     }
     const { priority } = currentOrder;
 
-    const allOrders = [...orders[0], ...orders[1]];
-    // get priority-tied diagonal move for target piece
-    const pieceDiagonalMoveOrder = allOrders.find(
-      (o) =>
+    // get priority-tied diagonal move for target piece. Only orders in the
+    // current step count: a move in a later step hasn't vacated the square yet
+    const pieceDiagonalMoveOrder = ordersInStep.find(
+      (o): o is Order =>
+        !!o &&
         o.sourcePieceId === pieceId &&
         o.type === 'move-diagonal' &&
         o.priority == priority,
