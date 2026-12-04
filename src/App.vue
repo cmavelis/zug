@@ -23,6 +23,7 @@ const { userName } = useUser();
       <nav>
         <RouterLink to="/"><Logo class="logo"></Logo></RouterLink>
         <RouterLink to="/how-to-play">How To Play</RouterLink>
+        <RouterLink to="/practice">Practice</RouterLink>
         <RouterLink to="/about">About</RouterLink>
         <span v-if="userName">{{ userName }}</span>
 

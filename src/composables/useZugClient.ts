@@ -19,11 +19,16 @@ import type { ClientState } from 'boardgame.io/dist/types/src/client/client';
 //   step 2: make a game that has no turn-end validation
 //    - config.expectedNumberOrders = 1
 //    - G.config.piecePriorityOptions.length
-export const createLocalClient = (playerID?: string, game?: ZugGameObject) =>
+export const createLocalClient = (
+  playerID?: string,
+  game?: ZugGameObject,
+  matchID?: string,
+) =>
   Client({
     game: game || SimulChess,
     multiplayer: Local(),
     playerID,
+    matchID,
     debug: false,
   });
 
@@ -36,6 +41,7 @@ interface ReactiveGameState {
 export const useZugClient = (
   playerIDString: '0' | '1',
   game?: ZugGameObject,
+  matchID?: string,
 ) => {
   const playerIDDefault = Number(playerIDString);
 
@@ -43,7 +49,7 @@ export const useZugClient = (
   const isPlayerSelected = computed(() => {
     return playerID.value === 0 || playerID.value === 1;
   });
-  const tutorialClient = createLocalClient(playerIDString, game);
+  const tutorialClient = createLocalClient(playerIDString, game, matchID);
   tutorialClient.start();
 
   watch(playerID, () => {
