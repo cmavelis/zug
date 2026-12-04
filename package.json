@@ -18,9 +18,9 @@
     "server:dev": "nodemon --exec tsx server/main.ts --watch server/main.ts --watch src/",
     "server:prod": "node --import tsx server/main.ts",
     "start": "node --import tsx server/main.ts",
-    "cy:open": "cypress open --e2e",
-    "cy:run": "cypress run --e2e",
-    "test:e2e": "start-server-and-test dev http://localhost:5173 cy:run"
+    "test:e2e": "playwright test",
+    "test:e2e:ui": "playwright test --ui",
+    "test:e2e:smoke": "playwright test --grep @smoke"
   },
   "dependencies": {
     "@clerk/backend": "^1.25.2",
@@ -50,6 +50,7 @@
   },
   "devDependencies": {
     "@mdx-js/rollup": "^3.1.1",
+    "@playwright/test": "^1.65.2",
     "@rushstack/eslint-patch": "^1.5.1",
     "@tsconfig/node18": "^18.2.2",
     "@types/axios": "^0.14.0",
@@ -70,13 +71,11 @@
     "@vue/eslint-config-typescript": "^12.0.0",
     "@vue/test-utils": "^2.4.3",
     "@vue/tsconfig": "^0.4.0",
-    "cypress": "^13.13.0",
     "eslint": "^8.52.0",
     "eslint-plugin-vue": "^9.18.0",
     "jsdom": "^20.0.1",
     "npm-run-all": "^4.1.5",
     "prettier": "^3.0.3",
-    "start-server-and-test": "^2.0.3",
     "typescript": "^5.2.2",
     "vite": "^5.0.10",
     "vite-svg-loader": "^5.1.0",

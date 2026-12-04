@@ -1,0 +1,49 @@
+# End-to-end tests
+
+Playwright tests against the production build served by the real server
+(`server/main.ts`), on desktop Chrome and a mobile Safari (WebKit) viewport.
+
+| Spec                | Covers                                                                   |
+| ------------------- | ------------------------------------------------------------------------ |
+| `match.spec.ts`     | Two guests in separate browsers: create, join, plan a turn, resolve it   |
+| `tutorials.spec.ts` | Tutorials 1 and 2 solved by clicking through the board UI                |
+| `pages.spec.ts`     | Lobby, How To Play, About load                                           |
+
+Every test fails on an uncaught error or `console.error` in the browser (see
+`IGNORED_ERRORS` in `helpers.ts` for the exceptions). Clerk is blocked, so the
+app runs signed out and players are guests.
+
+Component-level render tests for the board live next to it, in
+`src/components/BoardComponent.test.ts` (`npm test`).
+
+## Running locally
+
+Needs a Postgres database. By default the tests use
+`postgres://localhost:5432/zug-e2e` (`createdb zug-e2e`); set
+`E2E_DATABASE_URL` to use another. The server runs on port 8077
+(`E2E_PORT`), with its own auth secret and no Clerk or Discord keys.
+
+```sh
+npm run test:e2e                 # build, start the server, run everything
+E2E_SKIP_BUILD=1 npm run test:e2e   # reuse the last build in dist/
+npm run test:e2e:ui              # Playwright's UI mode
+npx playwright test match --project=desktop-chrome --headed
+```
+
+When bumping `@playwright/test`, update the image tag in
+`.github/workflows/*.yml` to match.
+
+## Checking a deploy
+
+Tests tagged `@smoke` only read pages and create an unlisted match (cleaned up
+after 7 days), so they're safe to run against a deployed site:
+
+```sh
+BASE_URL=https://zug-dev.up.railway.app npm run test:e2e:smoke
+```
+
+The **Deploy smoke test** workflow runs them when GitHub receives a successful
+deployment status, and can be run by hand with a URL. Railway's deployment
+status only links to its dashboard, so the workflow builds the site URL from the
+environment name: `zug / <env>` is tested at `https://zug-<env>.up.railway.app`
+(e.g. `zug-dev`, `zug-zug-pr-207`). If Railway domains change, update that step.
