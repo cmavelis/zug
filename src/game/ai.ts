@@ -21,7 +21,7 @@ import {
 const PIECE_ORDER_TYPES: Exclude<ConfigOrderType, 'place'>[] = [
   'move-straight',
   'move-diagonal',
-  'attack',
+  // attack and defend are retired from the game
   'push-straight',
   'push-diagonal',
 ];

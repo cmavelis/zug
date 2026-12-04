@@ -92,10 +92,10 @@ export function chooseTurnOrders(
 
   if (candidates <= 1) return randomPlan(blankView, me, rng);
 
-  // orderResolver logs every step (and console.error+trace on missed
-  // attacks); mute it so hundreds of simulations don't flood the console
-  const { log, error, trace } = console;
-  console.log = console.error = console.trace = () => {};
+  // orderResolver logs every step; mute it so hundreds of simulations
+  // don't flood the console
+  const { log } = console;
+  console.log = () => {};
   try {
     // shared opponent samples -> fairer comparison between candidates
     const oppPlans = Array.from({ length: opponentSamples }, () =>
@@ -115,6 +115,6 @@ export function chooseTurnOrders(
     }
     return best;
   } finally {
-    Object.assign(console, { log, error, trace });
+    console.log = log;
   }
 }
