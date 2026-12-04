@@ -43,4 +43,7 @@ BASE_URL=https://zug-dev.up.railway.app npm run test:e2e:smoke
 ```
 
 The **Deploy smoke test** workflow runs them when GitHub receives a successful
-deployment status, and can be run by hand with a URL.
+deployment status, and can be run by hand with a URL. Railway's deployment
+status only links to its dashboard, so the workflow builds the site URL from the
+environment name: `zug / <env>` is tested at `https://zug-<env>.up.railway.app`
+(e.g. `zug-dev`, `zug-zug-pr-207`). If Railway domains change, update that step.

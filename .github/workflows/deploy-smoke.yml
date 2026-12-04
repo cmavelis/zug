@@ -19,9 +19,25 @@ jobs:
     container:
       image: mcr.microsoft.com/playwright:v1.65.2-noble
       options: --ipc=host
-    env:
-      BASE_URL: ${{ inputs.url || github.event.deployment_status.environment_url || github.event.deployment_status.target_url }}
     steps:
+    - name: Work out the site URL
+      env:
+        INPUT_URL: ${{ inputs.url }}
+        DEPLOY_ENV: ${{ github.event.deployment.environment }}
+      run: |
+        if [ -n "$INPUT_URL" ]; then
+          url="$INPUT_URL"
+        else
+          # Railway's deployment status links to its dashboard, not the site.
+          # Its environment "zug / <env>" is served at zug-<env>.up.railway.app
+          # (zug / dev -> zug-dev, zug / zug-pr-207 -> zug-zug-pr-207).
+          case "$DEPLOY_ENV" in
+            "zug / "*) url="https://zug-${DEPLOY_ENV#zug / }.up.railway.app" ;;
+            *) echo "::error::Don't know the URL for deployment environment '$DEPLOY_ENV'"; exit 1 ;;
+          esac
+        fi
+        echo "Testing $url"
+        echo "BASE_URL=$url" >> "$GITHUB_ENV"
     - uses: actions/checkout@v4
       with:
         ref: ${{ github.event.deployment.sha || github.sha }}
@@ -30,7 +46,6 @@ jobs:
         node-version: 24.x
         cache: 'npm'
     - run: npm ci
-    - run: echo "Testing $BASE_URL"
     - run: npx playwright test --grep @smoke
     - uses: actions/upload-artifact@v4
       if: ${{ !cancelled() }}
