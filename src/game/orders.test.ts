@@ -458,3 +458,59 @@ test('diagonal move allowed when the occupant moves diagonally out in the SAME s
     y: 1,
   });
 });
+
+test('diagonal move blocked when the occupant moved diagonally in an EARLIER step', () => {
+  // Found in a practice game: piece 4 (priority 1) moved diagonally into
+  // (1,2) earlier in the turn. When piece 6 (priority 4) later moved
+  // diagonally into (1,2), piece 4's already-resolved diagonal move was
+  // taken to mean it was leaving, so piece 6 moved in and both were destroyed.
+  const piece4 = makeTestPiece({
+    id: 4,
+    position: { x: 0, y: 3 },
+    owner: 1,
+    priority: 1,
+  });
+  const piece6 = makeTestPiece({
+    id: 6,
+    position: { x: 2, y: 3 },
+    owner: 1,
+    priority: 4,
+  });
+  const cells = new Array(16).fill(null);
+  cells[12] = 4; // (0,3)
+  cells[14] = 6; // (2,3)
+
+  const G = makeTestGame({
+    pieces: [piece4, piece6],
+    cells,
+    orders: {
+      0: [],
+      1: [
+        makeTestOrder({
+          type: 'move-diagonal',
+          sourcePieceId: 4,
+          toTarget: { x: 1, y: -1 }, // (0,3) -> (1,2)
+          owner: 1,
+        }),
+        makeTestOrder({
+          type: 'move-diagonal',
+          sourcePieceId: 6,
+          toTarget: { x: -1, y: -1 }, // (2,3) -> (1,2), now occupied
+          owner: 1,
+        }),
+      ],
+    },
+  });
+
+  const resultG = orderResolver({ G });
+
+  // piece 4 stays where it moved; piece 6 is blocked; nothing destroyed
+  expect(resultG.pieces.find((p) => p.id === 4)?.position).toEqual({
+    x: 1,
+    y: 2,
+  });
+  expect(resultG.pieces.find((p) => p.id === 6)?.position).toEqual({
+    x: 2,
+    y: 3,
+  });
+});
