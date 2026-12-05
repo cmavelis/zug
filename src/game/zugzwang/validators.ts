@@ -78,7 +78,10 @@ const ORDER_CONFIG: {
 
 export function isValidOrder(pieceOwner: 0 | 1, order: Order): boolean {
   const config = ORDER_CONFIG[order.type as ConfigOrderType];
-  const { shape, xAllowed, yAllowed } = config;
+  const { shape } = config;
+  // copy: the straight branch below appends to these, and must not mutate ORDER_CONFIG
+  const xAllowed = config.xAllowed && [...config.xAllowed];
+  const yAllowed = config.yAllowed && [...config.yAllowed];
 
   const yRelative = order.toTarget.y;
   const yChange = pieceOwner === 0 ? yRelative : -yRelative;

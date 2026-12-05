@@ -196,23 +196,27 @@ export const SimulChess: ZugGameObject = {
 
   moves: {},
 
-  endIf: ({ G }) => {
-    const gameTo = 4;
-    const p1Score = G.score[0];
-    const p2Score = G.score[1];
-    if (p1Score >= gameTo && p2Score >= gameTo) {
-      if (p1Score === p2Score) {
-        return { winner: -1 }; // TIE!
-      }
-      return { winner: p1Score > p2Score ? 0 : 1 };
-    }
-    if (p1Score >= gameTo) {
-      return { winner: 0 };
-    }
-    if (p2Score >= gameTo) {
-      return { winner: 1 };
-    }
-  },
+  endIf: ({ G }) => scoreWinner(G, DEFAULT_POINTS_TO_WIN),
 };
+
+export const DEFAULT_POINTS_TO_WIN = 4;
+
+/** the game result once either player reaches `gameTo` points */
+export function scoreWinner(G: GObject, gameTo: number) {
+  const p1Score = G.score[0];
+  const p2Score = G.score[1];
+  if (p1Score >= gameTo && p2Score >= gameTo) {
+    if (p1Score === p2Score) {
+      return { winner: -1 }; // TIE!
+    }
+    return { winner: p1Score > p2Score ? 0 : 1 };
+  }
+  if (p1Score >= gameTo) {
+    return { winner: 0 };
+  }
+  if (p2Score >= gameTo) {
+    return { winner: 1 };
+  }
+}
 
 export const zugGameDefinition = SimulChess;
