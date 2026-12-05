@@ -7,6 +7,7 @@ import { RouterLink } from 'vue-router';
     <RouterLink to="/how-to-play">Guide</RouterLink>
     <RouterLink to="/tutorial/1">Tutorial 1</RouterLink>
     <RouterLink to="/tutorial/2">Tutorial 2</RouterLink>
+    <RouterLink to="/practice">Practice</RouterLink>
   </nav>
 </template>
 

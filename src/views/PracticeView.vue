@@ -1,102 +1,71 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
-import { useRouter } from 'vue-router';
+import { ref, watch } from 'vue';
 import Button from 'primevue/button';
+import InputNumber from 'primevue/inputnumber';
 import SelectButton from 'primevue/selectbutton';
-import BoardComponent from '@/components/BoardComponent.vue';
-import { useZugClient } from '@/composables/useZugClient';
-import { useMatchHistory } from '@/composables/useMatchHistory';
-import { usePracticeBot } from '@/composables/usePracticeBot';
-import { SimulChess, type ZugGameObject } from '@/game/Game';
-import { gameSetup } from '@/game/zugzwang/gameSetup';
-import { DEFAULT_ZUG_CONFIG } from '@/game/zugzwang/config';
+import TutorialNav from '@/components/TutorialNav.vue';
+import PracticeMatch from '@/components/PracticeMatch.vue';
+import { DEFAULT_POINTS_TO_WIN } from '@/game/Game';
 import type { BotLevel } from '@/game/bot';
 
-const practiceGame: ZugGameObject = {
-  ...SimulChess,
-  setup: (ctx) => gameSetup(ctx, { config: DEFAULT_ZUG_CONFIG }),
-};
-
-// fresh match on every visit (local matches are cached per matchID)
-const matchID = `practice-${Date.now()}`;
-const human = useZugClient('0', practiceGame, matchID);
-const bot = useZugClient('1', practiceGame, matchID);
-
 const LEVEL_KEY = 'zug-practice-level';
+const POINTS_KEY = 'zug-practice-points';
 const levels: BotLevel[] = ['easy', 'normal', 'hard'];
+
 const savedLevel = localStorage.getItem(LEVEL_KEY) as BotLevel | null;
 const level = ref<BotLevel>(
   savedLevel && levels.includes(savedLevel) ? savedLevel : 'normal',
 );
 watch(level, (l) => l && localStorage.setItem(LEVEL_KEY, l));
 
-const { thinking } = usePracticeBot(bot, level);
-
-const { gameState } = human;
-const { boardState, isActiveTurn, replayLastTurn } = useMatchHistory({
-  gameState,
-  matchClientOne: human,
-});
-
-const router = useRouter();
-const score = computed(() => gameState.G.score);
-const winner = computed(() => gameState.ctx.gameover?.winner);
-const lastTurnSeen = computed(
-  () => gameState.G.players?.[0]?.seenLatestTurn ?? true,
+const savedPoints = Number(localStorage.getItem(POINTS_KEY));
+const pointsToWin = ref<number>(
+  savedPoints >= 1 && savedPoints <= 20 ? savedPoints : DEFAULT_POINTS_TO_WIN,
 );
-const botDone = computed(
-  () => gameState.ctx.activePlayers?.[1] === 'resolution',
-);
+watch(pointsToWin, (p) => p && localStorage.setItem(POINTS_KEY, String(p)));
+
+// bump to mount a fresh match; 0 = setup screen
+const gameKey = ref(0);
+const startGame = () => gameKey.value++;
+const backToSetup = () => (gameKey.value = 0);
 </script>
 
 <template>
-  <main v-if="!boardState">Loading...</main>
-  <main v-else>
-    <div class="player-info">
-      <span />
-      <span class="checked">You</span>
-      <span class="score">({{ score?.[0] ?? '?' }}) - ({{ score?.[1] ?? '?' }})</span>
-      <span>Bot</span>
-      <span />
-    </div>
-
-    <div class="settings">
-      <SelectButton
-        v-model="level"
-        :options="levels"
-        :allowEmpty="false"
-        aria-label="Bot difficulty"
-      />
-      <Button
-        label="New game"
-        severity="secondary"
-        size="small"
-        @click="router.go(0)"
-      />
-    </div>
-
-    <div class="game-phase-text">
-      <p v-if="winner === 0" class="game-over">You win!</p>
-      <p v-else-if="winner === 1" class="game-over">The bot wins.</p>
-      <p v-else-if="winner === -1" class="game-over">It's a tie!</p>
-      <span v-else-if="!lastTurnSeen" class="info-message">
-        <Button @click="replayLastTurn()" label="GO!" />
-      </span>
-      <p v-else-if="thinking" class="info-message">Bot is thinking...</p>
-      <p v-else-if="botDone" class="info-message">
-        The bot has its orders in. Your move.
-      </p>
-    </div>
-
-    <BoardComponent
-      :client="human.client"
-      :state="boardState"
-      :ctx="gameState.ctx"
-      :config="gameState.G.config"
-      :playerID="0"
-      :showOrders="true"
-      :isActiveTurn="isActiveTurn"
+  <TutorialNav />
+  <main>
+    <PracticeMatch
+      v-if="gameKey"
+      :key="gameKey"
+      :level="level"
+      :pointsToWin="pointsToWin"
+      @new-game="backToSetup"
     />
+    <section v-else class="setup">
+      <h1>Practice</h1>
+      <p>Play a local game against a bot.</p>
+      <div class="config-item">
+        <span>Bot difficulty</span>
+        <SelectButton
+          v-model="level"
+          :options="levels"
+          :allowEmpty="false"
+          aria-label="Bot difficulty"
+        />
+      </div>
+      <div class="config-item">
+        <label for="points-to-win">Points to win</label>
+        <InputNumber
+          v-model="pointsToWin"
+          inputId="points-to-win"
+          showButtons
+          :min="1"
+          :max="20"
+          :allowEmpty="false"
+          inputClass="points-input"
+        />
+      </div>
+      <Button label="Start game" @click="startGame" />
+    </section>
   </main>
 </template>
 
@@ -105,47 +74,26 @@ main {
   text-align: center;
 }
 
-.player-info {
-  display: grid;
-  grid-template-columns: 1fr minmax(100px, 150px) auto minmax(100px, 150px) 1fr;
-  justify-content: center;
-  align-items: center;
-  gap: 0.2rem;
-}
-
-.settings {
+.setup {
   display: flex;
-  gap: 0.5rem;
-  justify-content: center;
+  flex-direction: column;
   align-items: center;
-  margin: 0.5rem 0;
+  gap: 1rem;
 }
 
-.score {
-  white-space: nowrap;
-}
-
-.checked {
-  color: var(--color-theme-primary);
-  font-weight: bold;
-}
-
-.info-message {
-  color: coral;
+.config-item {
   display: flex;
-  gap: 0.5rem;
-  justify-content: center;
   align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  width: 100%;
+  max-width: 360px;
 }
+</style>
 
-.game-phase-text {
-  min-height: 1.6rem;
-  padding: 0.2rem;
-}
-
-.game-over {
-  font-size: 2rem;
-  font-weight: bold;
-  color: var(--color-theme-primary);
+<style>
+.points-input {
+  width: 4rem;
+  text-align: center;
 }
 </style>
