@@ -34,7 +34,7 @@ export default defineConfig((config) => {
         manifest: {
           name: 'zug',
           short_name: 'zug',
-          description: 'Simultaneous-move chess',
+          description: 'Sumo meets chess',
           start_url: '/',
           scope: '/',
           display: 'standalone',
