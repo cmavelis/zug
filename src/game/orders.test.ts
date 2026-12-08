@@ -7,6 +7,8 @@ import {
 } from '@/game/orders';
 import { makeTestGame, makeTestOrder, makeTestPiece } from '@/game/test-utils';
 import { type PushRestrictionsConfig } from '@/game/zugzwang/config';
+import { getNotationFromGameState, zb } from '@/game/zugzwang/boardNotation';
+import { gameSetup } from '@/game/zugzwang/gameSetup';
 
 const piecePriority3 = makeTestPiece({ id: 0, priority: 3 });
 const piecePriority1 = makeTestPiece({ id: 1, priority: 1 });
@@ -513,4 +515,49 @@ test('diagonal move blocked when the occupant moved diagonally in an EARLIER ste
     x: 2,
     y: 3,
   });
+});
+
+// TODO: parameterize this test for many more resolutions
+test('colliding push-straight actions', () => {
+  const boardNotation = zb`
+    |--|--|--|--|
+    |--|--|b1|--|
+    |a1|a2|b2|--|
+    |--|--|--|--|
+  `;
+  const orderNotation = 'b1pS,a1pE';
+  const G = gameSetup('', {
+    config: {},
+    initialState: { boardNotation, orderNotation },
+  });
+  const resultG = orderResolver({ G });
+  const board = getNotationFromGameState(resultG);
+  expect(board).toEqual(zb`
+    |--|--|--|--|
+    |--|--|b1|--|
+    |a1|--|a2|--|
+    |--|--|b2|--|    
+  `);
+});
+
+test('colliding push-straight actions 2', () => {
+  const boardNotation = zb`
+    |--|--|--|b1|
+    |--|--|--|b3|
+    |a1|a2|b2|--|
+    |--|--|--|--|
+  `;
+  const orderNotation = 'b1pS,a1pE';
+  const G = gameSetup('', {
+    config: {},
+    initialState: { boardNotation, orderNotation },
+  });
+  const resultG = orderResolver({ G });
+  const board = getNotationFromGameState(resultG);
+  expect(board).toEqual(zb`
+    |--|--|--|--|
+    |--|--|b1|--|
+    |a1|--|a2|b2|
+    |--|--|--|--|    
+  `);
 });
