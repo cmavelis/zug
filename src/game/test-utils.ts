@@ -1,8 +1,10 @@
 import { type GameState } from '@/game/Game';
-import { DEFAULT_ZUG_CONFIG } from '@/game/zugzwang/config';
+import { DEFAULT_ZUG_CONFIG, type ZugConfig } from '@/game/zugzwang/config';
 import type { Piece } from '@/game/pieces';
 import type { Order } from '@/game/orders';
-import { ORDER_PRIORITIES } from '@/game/orders';
+import { ORDER_PRIORITIES, orderResolver } from '@/game/orders';
+import { gameSetup } from '@/game/zugzwang/gameSetup';
+import { zb } from '@/game/zugzwang/boardNotation';
 
 export const makeTestGame = (partialG?: Partial<GameState>) => {
   const G: GameState = {
@@ -41,3 +43,19 @@ export const makeTestOrder = (partialOrder?: Partial<Order>): Order => {
     ...partialOrder,
   };
 };
+
+/**
+ * Sets up a game from board + order notation and resolves the orders.
+ * `board` may be flat or multi-line notation.
+ */
+export const resolveFromNotation = (
+  board: string,
+  orders: string,
+  config: Partial<ZugConfig> = {},
+): GameState =>
+  orderResolver({
+    G: gameSetup('', {
+      config,
+      initialState: { boardNotation: zb`${board}`, orderNotation: orders },
+    }),
+  });
