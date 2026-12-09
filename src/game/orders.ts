@@ -200,12 +200,11 @@ export function orderResolver({ G }: { G: GObject }) {
           if (didMovesCancel(ordersToResolve[0], ordersToResolve[1])) {
             break;
           }
-          const pushArray = [];
-          pushArray.push(...applyMove(ordersToResolve[0]));
+          const moveArray = [];
+          moveArray.push(...applyMove(ordersToResolve[0]));
           // @ts-ignore -- Haven't explicitly checked the type of [1], but order priorities are unique
-          pushArray.push(...applyMove(ordersToResolve[1]));
-          // TODO: special handling for concurrent pushes
-          movePieces(G, pushArray);
+          moveArray.push(...applyMove(ordersToResolve[1]));
+          movePieces(G, moveArray);
           break;
         }
         case 'push-diagonal':

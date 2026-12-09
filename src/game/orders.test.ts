@@ -522,7 +522,7 @@ test('diagonal move blocked when the occupant moved diagonally in an EARLIER ste
 
 test.each([
   {
-    name: 'colliding push-straight actions',
+    name: 'tied orthogonal push-straight, vacating square as pushed into',
     board: `
       |--|--|--|--|
       |--|--|b1|--|
@@ -538,7 +538,7 @@ test.each([
     `,
   },
   {
-    name: 'colliding push-straight actions 2',
+    name: 'tied orthogonal push-straight, piece pushed into second chain',
     board: `
       |--|--|--|--|
       |a1|a2|b2|--|
@@ -553,6 +553,38 @@ test.each([
       |--|--|--|b1|
     `,
   },
+  // {
+  //   name: 'tied orthogonal push-straight, piece gets pushed diagonally',
+  //   board: `
+  //     |--|--|--|--|
+  //     |a1|a2|--|--|
+  //     |--|b1|--|--|
+  //     |--|--|--|--|
+  //   `,
+  //   orders: 'b1pN,a1pE',
+  //   expected: `
+  //     |--|--|a2|--|
+  //     |a1|--|--|--|
+  //     |--|b1|--|--|
+  //     |--|--|--|--|
+  //   `,
+  // },
+  // {
+  //   name: 'tied orthogonal push-straight, piece gets pushed diagonally and chains',
+  //   board: `
+  //     |--|--|--|--|
+  //     |--|--|a3|--|
+  //     |a1|a2|--|--|
+  //     |--|b1|--|--|
+  //   `,
+  //   orders: 'b1pN,a1pE',
+  //   expected: `
+  //     |--|--|--|a3|
+  //     |--|--|a2|--|
+  //     |a1|--|--|--|
+  //     |--|b1|--|--|
+  //   `,
+  // },
 ])('$name', ({ board, orders, expected }) => {
   expect(resolveFromNotation(board, orders)).toEqualBoard(expected);
 });
