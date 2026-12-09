@@ -20,6 +20,13 @@ export const zb = (strings: TemplateStringsArray, ...values: string[]) =>
     .replace(/\s+/g, '')
     .trim();
 
+/**
+ * Formats board notation as a multi-line grid, one row per line.
+ * Accepts flat (zb) or whitespace-formatted notation
+ */
+export const prettyBoard = (boardString: string) =>
+  '\n' + splitRows(zb`${boardString}`).join('|\n|') + '\n';
+
 const splitRows = (boardString: string) => {
   return boardString.split('||');
 };
