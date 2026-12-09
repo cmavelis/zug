@@ -87,6 +87,9 @@
   "overrides": {
     "koa-socket-2": {
       "socket.io": "^4.8.4"
+    },
+    "boardgame.io": {
+      "@koa/cors": "^5.0.0"
     }
   }
 }
