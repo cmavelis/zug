@@ -94,6 +94,29 @@ interface Move {
   newPosition: Coordinates;
 }
 
+/**
+ * If `move` targets a square that an already-queued move is moving a piece into,
+ * returns a move that pushes that piece one step further in the same direction.
+ */
+function recalculatePush(
+  G: GameStateHistory,
+  move: Move | undefined,
+  queuedMoves: Move[],
+): Move | undefined {
+  if (!move) return undefined;
+  const piece = getPiece(G, move.id);
+  const intersectingMove = queuedMoves.find((queued) =>
+    isEqual(queued.newPosition, move.newPosition),
+  );
+  if (!piece || !intersectingMove) return undefined;
+
+  const vector = getDisplacement(piece.position, move.newPosition);
+  return {
+    id: intersectingMove.id,
+    newPosition: addDisplacement(intersectingMove.newPosition, vector),
+  };
+}
+
 function removePieces(G: GameState, pieceIDs: (number | undefined)[]) {
   const { cells, pieces } = G;
 
@@ -274,26 +297,12 @@ export function orderResolver({ G }: { G: GObject }) {
             }
 
             // if new position is occupied as a result of previous push, recalculate push chain
-            const pieceOne = moveOne?.id ? getPiece(G, moveOne.id) : undefined;
-            const intersectingMoveOne = movesToApply.find((move) =>
-              isEqual(move.newPosition, moveOne?.newPosition),
-            );
-            if (intersectingMoveOne && pieceOne) {
-              const moveOneVector = getDisplacement(
-                pieceOne.position,
-                moveOne.newPosition,
-              );
-              const newPosition = addDisplacement(
-                intersectingMoveOne.newPosition,
-                moveOneVector,
-              );
-              const recalculatedPush: Move = {
-                id: intersectingMoveOne.id,
-                newPosition,
-              };
-              console.log('recalculatedPush', recalculatedPush);
-              movesToApply.push(recalculatedPush);
-            }
+            // both are computed before either is queued so neither player's push sees the other's
+            // TODO: need to affect pushArrayOne/Two to continue the new push
+            const recalculatedPushOne = recalculatePush(G, moveOne, movesToApply);
+            const recalculatedPushTwo = recalculatePush(G, moveTwo, movesToApply);
+            if (recalculatedPushOne) movesToApply.push(recalculatedPushOne);
+            if (recalculatedPushTwo) movesToApply.push(recalculatedPushTwo);
 
             // queue up moves
             if (moveOne && applyMovesOne) movesToApply.push(moveOne);
