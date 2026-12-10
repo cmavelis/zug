@@ -12,7 +12,11 @@ import {
   resolveFromNotation,
 } from '@/game/test-utils';
 import { type PushRestrictionsConfig } from '@/game/zugzwang/config';
-import { crossingPushCases, opposedPushCases } from '@/game/edge-cases';
+import {
+  crossingPushDiagonalCases,
+  crossingPushStraightCases,
+  opposedPushCases,
+} from '@/game/edge-cases';
 
 const piecePriority3 = makeTestPiece({ id: 0, priority: 3 });
 const piecePriority1 = makeTestPiece({ id: 1, priority: 1 });
@@ -638,9 +642,21 @@ describe('tied non-orthogonal push-straight', () => {
 });
 
 describe('tied orthogonal push-straight', () => {
-  test.each(crossingPushCases)('$name', ({ board, orders, expected }) => {
-    expect(resolveFromNotation(board, orders)).toEqualBoard(expected);
-  });
+  test.each(crossingPushStraightCases)(
+    '$name',
+    ({ board, orders, expected }) => {
+      expect(resolveFromNotation(board, orders)).toEqualBoard(expected);
+    },
+  );
+});
+
+describe('tied orthogonal push-diagonal', () => {
+  test.each(crossingPushDiagonalCases)(
+    '$name',
+    ({ board, orders, expected }) => {
+      expect(resolveFromNotation(board, orders)).toEqualBoard(expected);
+    },
+  );
 });
 
 // Not yet implemented. Move these into `edge-cases.ts` once they pass.
@@ -675,20 +691,4 @@ describe('tied orthogonal push-straight', () => {
 //     |a1|--|--|--|
 //     |--|b1|--|--|
 //   `,
-// },
-// {
-//   name: 'will cancel if chains try to push to same square',
-//   board: `
-//   |--|--|a1|--|
-//   |--|--|a2|--|
-//   |b1|b2|--|--|
-//   |--|--|--|--|
-// `,
-//   orders: 'a1pS,b1pE',
-//   expected: `
-//   |--|--|a1|--|
-//   |--|--|a2|--|
-//   |b1|b2|--|--|
-//   |--|--|--|--|
-// `,
 // },

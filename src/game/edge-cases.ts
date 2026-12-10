@@ -20,7 +20,6 @@ export interface EdgeCaseGroup {
   cases: EdgeCase[];
 }
 
-/** Tied pushes along the same line, toward each other */
 export const opposedPushCases: EdgeCase[] = [
   {
     name: 'will cancel if opposed, none between',
@@ -60,8 +59,7 @@ export const opposedPushCases: EdgeCase[] = [
   },
   {
     name: 'will cancel if opposed, 2 between',
-    description:
-      'When two push chains meet head-on, the pieces between them would swap places, so both pushes cancel.',
+    description: 'When two push chains meet head-on, both pushes cancel.',
     board: `
       |--|--|--|--|
       |--|--|--|--|
@@ -96,26 +94,8 @@ export const opposedPushCases: EdgeCase[] = [
   },
 ];
 
-/** Tied pushes at right angles to each other */
-export const crossingPushCases: EdgeCase[] = [
-  {
-    name: 'can push into a square being pushed out of',
-    description:
-      'A push can move a piece into a square that is being emptied by another push at the same time.',
-    board: `
-      |--|--|--|--|
-      |--|--|b1|--|
-      |a1|a2|b2|--|
-      |--|--|--|--|
-    `,
-    orders: 'b1pS,a1pE',
-    expected: `
-      |--|--|--|--|
-      |--|--|b1|--|
-      |a1|--|a2|--|
-      |--|--|b2|--|
-    `,
-  },
+/** tied orthogonal pushes */
+export const crossingPushStraightCases: EdgeCase[] = [
   {
     name: 'will cancel if targeting same square',
     description:
@@ -132,6 +112,42 @@ export const crossingPushCases: EdgeCase[] = [
       |a1|a2|--|--|
       |--|b1|--|--|
       |--|--|--|--|
+    `,
+  },
+  {
+    name: 'will cancel if chains try to push to same square',
+    description:
+      'Chains that meet at the same square at the same time are also canceled.',
+    board: `
+    |--|--|a1|--|
+    |--|--|a2|--|
+    |b1|b2|--|--|
+    |--|--|--|--|
+  `,
+    orders: 'a1pS,b1pE',
+    expected: `
+    |--|--|a1|--|
+    |--|--|a2|--|
+    |b1|b2|--|--|
+    |--|--|--|--|
+  `,
+  },
+  {
+    name: 'can push into a square being pushed out of',
+    description:
+      'A push can move a piece into a square that is being emptied by another push at the same time.',
+    board: `
+      |--|--|--|--|
+      |--|--|b1|--|
+      |a1|a2|b2|--|
+      |--|--|--|--|
+    `,
+    orders: 'b1pS,a1pE',
+    expected: `
+      |--|--|--|--|
+      |--|--|b1|--|
+      |a1|--|a2|--|
+      |--|--|b2|--|
     `,
   },
   {
@@ -154,8 +170,6 @@ export const crossingPushCases: EdgeCase[] = [
   },
   {
     name: 'piece can be pushed into second chain, p2',
-    description:
-      'The same thing works in either direction: a3 is pushed into the square a2 just entered, so a2 is shoved off the board.',
     board: `
       |a1|a2|--|--|
       |--|--|a3|--|
@@ -171,7 +185,7 @@ export const crossingPushCases: EdgeCase[] = [
     `,
   },
   {
-    name: 'piece pushed into second chain bumps it off board, p1',
+    name: 'one chain intersects the other, p1',
     description:
       "a3 is in both chains. It moves with player 2's push, so player 1's chain stops there, but b2 still shoves b3 off the board.",
     board: `
@@ -189,9 +203,7 @@ export const crossingPushCases: EdgeCase[] = [
     `,
   },
   {
-    name: 'piece pushed into second chain bumps it off board, p2',
-    description:
-      "a4 is in both chains. It moves with player 1's push, so player 2's chain stops there, but a3 still shoves a2 off the board.",
+    name: 'one chain intersects the other, p2',
     board: `
       |a1|a2|a4|--|
       |--|--|a3|--|
@@ -208,7 +220,46 @@ export const crossingPushCases: EdgeCase[] = [
   },
 ];
 
+export const crossingPushDiagonalCases: EdgeCase[] = [
+  {
+    name: 'will cancel if targeting same square',
+    description:
+      'If both players push into the same square at the same time, both pushes cancel.',
+    board: `
+      |--|--|--|--|
+      |a1|--|--|--|
+      |--|a2|--|--|
+      |b1|--|--|--|
+    `,
+    orders: 'b1pNE,a1pSE',
+    expected: `
+      |--|--|--|--|
+      |a1|--|--|--|
+      |--|a2|--|--|
+      |b1|--|--|--|
+    `,
+  },
+  {
+    name: 'can push into a vacated square',
+    description: 'A piece can be pushed out of a diagonal push chain as well.',
+    board: `
+      |a1|--|--|--|
+      |--|b2|--|--|
+      |--|--|b3|--|
+      |--|b1|--|--|
+    `,
+    orders: 'b1pNE,a1pSE',
+    expected: `
+      |a1|--|--|--|
+      |--|--|--|b3|
+      |--|--|b2|--|
+      |--|b1|--|--|
+    `,
+  },
+];
+
 export const edgeCaseGroups: EdgeCaseGroup[] = [
-  { title: 'Pushing head-on', cases: opposedPushCases },
-  { title: 'Crossing pushes', cases: crossingPushCases },
+  { title: 'Opposed pushes', cases: opposedPushCases },
+  { title: 'Crossing straight pushes', cases: crossingPushStraightCases },
+  { title: 'Crossing diagonal pushes', cases: crossingPushDiagonalCases },
 ];
