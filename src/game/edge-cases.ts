@@ -150,24 +150,60 @@ export const crossingPushStraightCases: EdgeCase[] = [
   `,
   },
   // // TODO: implement
-  // {
-  //   name: 'will cancel if chains try to push to same occupied square',
-  //   description:
-  //     'Chains that meet at the same square at the same time are also canceled.',
-  //   board: `
-  //   |--|--|a1|--|
-  //   |--|--|a2|--|
-  //   |b1|b2|b3|--|
-  //   |--|--|--|--|
-  // `,
-  //   orders: 'a1pS,b1pE',
-  //   expected: `
-  //   |--|--|a1|--|
-  //   |--|--|a2|--|
-  //   |b1|b2|--|--|
-  //   |--|--|--|b3|
-  // `,
-  // },
+  {
+    name: 'will cancel if chains try to push to same occupied square',
+    description:
+      'Chains that meet at the same square at the same time are also canceled.',
+    board: `
+    |--|--|a1|--|
+    |--|--|a2|--|
+    |b1|b2|b3|--|
+    |--|--|--|--|
+  `,
+    orders: 'a1pS,b1pE',
+    expected: `
+    |--|--|a1|--|
+    |--|--|a2|--|
+    |b1|b2|--|--|
+    |--|--|--|b3|
+  `,
+  },
+  {
+    name: 'will cancel whole chains if they collide mid-chain',
+    description:
+      'When the fronts of two chains collide, every piece behind them is stopped too.',
+    board: `
+      |a1|a2|a3|--|
+      |--|--|--|b3|
+      |--|--|--|b2|
+      |--|--|--|b1|
+    `,
+    orders: 'a1pE,b1pN',
+    expected: `
+      |a1|a2|a3|--|
+      |--|--|--|b3|
+      |--|--|--|b2|
+      |--|--|--|b1|
+    `,
+  },
+  {
+    name: 'will combine mid-chain without moving the pieces behind',
+    description:
+      'Chains that meet at an occupied square combine on its piece; the pieces behind the meeting point stay put.',
+    board: `
+      |a1|a2|a3|a4|
+      |--|--|--|b3|
+      |--|--|--|b2|
+      |--|--|--|b1|
+    `,
+    orders: 'a1pE,b1pN',
+    expected: `
+      |a1|a2|a3|--|
+      |--|--|--|b3|
+      |--|--|--|b2|
+      |--|--|--|b1|
+    `,
+  },
   {
     name: 'can push into a square being pushed out of',
     description:

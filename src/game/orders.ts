@@ -269,15 +269,9 @@ export function orderResolver({ G }: { G: GObject }) {
             const moveOne: Move | undefined = pushArrayOne[i];
             const moveTwo: Move | undefined = pushArrayTwo[i];
 
-            // target same spot from orthogonal directions
-            // => combine directions
-            if (
-              moveOne &&
-              moveTwo &&
-              targetCheck &&
-              targetCheck.targetSameSquare
-            ) {
-              // NOTE: this doesn't cover mid-chain combination
+            // both chains reach the same piece at the same time
+            // => combine directions on that piece
+            if (moveOne && moveTwo && moveOne.id === moveTwo.id) {
               const order1 = ordersToResolve[0];
               const order2 = ordersToResolve[1] as
                 | PushStraightOrder
@@ -290,6 +284,7 @@ export function orderResolver({ G }: { G: GObject }) {
                 !sharedTarget ||
                 !isOrthogonal(order1.toTarget, order2.toTarget)
               ) {
+                movesToApply.length = 0;
                 break;
               }
 
@@ -297,12 +292,17 @@ export function orderResolver({ G }: { G: GObject }) {
                 order1.toTarget,
                 order2.toTarget,
               );
-              // the combined push starts a fresh chain from the shared target
+              // the combined push starts a fresh chain from the shared target;
+              // the pieces behind it were blocked, so their moves are dropped
+              movesToApply.length = 0;
               movesToApply.push(
                 ...getPushes(sharedTarget, normalizedVectorSum),
               );
               break;
             }
+
+            // chains collide => both are blocked from the front, so every
+            // move queued for them so far is dropped (movesToApply.length = 0)
 
             // target same spot => cancel all pushes
             if (
@@ -310,6 +310,16 @@ export function orderResolver({ G }: { G: GObject }) {
               moveTwo &&
               isEqual(moveOne.newPosition, moveTwo.newPosition)
             ) {
+              // if that spot is occupied, both chains push its piece next:
+              // these colliding pieces stay put, and the shared piece gets the
+              // combined push on the next pass
+              const nextOne = pushArrayOne[i + 1];
+              const nextTwo = pushArrayTwo[i + 1];
+              if (nextOne && nextTwo && nextOne.id === nextTwo.id) {
+                i++;
+                continue;
+              }
+              movesToApply.length = 0;
               break;
             }
 
@@ -323,6 +333,7 @@ export function orderResolver({ G }: { G: GObject }) {
                 isEqual(moveOne.newPosition, pieceTwo.position) &&
                 isEqual(pieceOne.position, moveTwo.newPosition)
               ) {
+                movesToApply.length = 0;
                 break;
               }
             }
