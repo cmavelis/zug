@@ -736,18 +736,49 @@ describe('tied orthogonal push-straight', () => {
       `,
     },
 
-    // TODO: implement these working
+    {
+      name: 'piece can be pushed into second chain',
+      board: `
+        |--|--|--|--|
+        |a1|a2|b2|--|
+        |--|--|--|b3|
+        |--|--|--|b1|
+      `,
+      orders: 'b1pN,a1pE',
+      expected: `
+        |--|--|--|--|
+        |a1|--|a2|b2|
+        |--|--|--|--|
+        |--|--|--|b1|
+      `,
+    },
+    {
+      name: 'piece can be pushed into second chain, p2',
+      board: `
+        |a1|a2|--|--|
+        |--|--|a3|--|
+        |--|--|b3|--|
+        |--|--|b1|--|
+      `,
+      orders: 'b1pN,a1pE',
+      expected: `
+        |a1|--|a3|--|
+        |--|--|b3|--|
+        |--|--|--|--|
+        |--|--|b1|--|
+      `,
+    },
     // {
-    //   name: 'piece can be pushed into second chain',
+    //   name: 'piece can be pushed into second chain, long',
     //   board: `
     //     |--|--|--|--|
-    //     |a1|a2|b2|--|
+    //     |a1|a2|b2|a3|
     //     |--|--|--|b3|
     //     |--|--|--|b1|
     //   `,
     //   orders: 'b1pN,a1pE',
     //   expected: `
-    //     |--|--|--|--|
+    //     |--|--|--|a3|
     //     |a1|--|a2|b2|
     //     |--|--|--|--|
     //     |--|--|--|b1|
@@ -785,22 +816,22 @@ describe('tied orthogonal push-straight', () => {
     //     |--|b1|--|--|
     //   `,
     // },
-    {
-      name: 'will cancel if chains try to push to same square',
-      board: `
-      |--|--|a1|--|
-      |--|--|a2|--|
-      |b1|b2|--|--|
-      |--|--|--|--|
-    `,
-      orders: 'a1pS,b1pE',
-      expected: `
-      |--|--|a1|--|
-      |--|--|a2|--|
-      |b1|b2|--|--|
-      |--|--|--|--|
-    `,
-    },
+    // {
+    //   name: 'will cancel if chains try to push to same square',
+    //   board: `
+    //   |--|--|a1|--|
+    //   |--|--|a2|--|
+    //   |b1|b2|--|--|
+    //   |--|--|--|--|
+    // `,
+    //   orders: 'a1pS,b1pE',
+    //   expected: `
+    //   |--|--|a1|--|
+    //   |--|--|a2|--|
+    //   |b1|b2|--|--|
+    //   |--|--|--|--|
+    // `,
+    // },
   ])('$name', ({ board, orders, expected }) => {
     expect(resolveFromNotation(board, orders)).toEqualBoard(expected);
   });

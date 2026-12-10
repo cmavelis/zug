@@ -1,5 +1,5 @@
 import { cloneDeep, countBy, forOwn, isEqual, remove, zip } from 'lodash';
-import type { Coordinates } from '@/game/common';
+import { type Coordinates, getDisplacement } from '@/game/common';
 import {
   addDisplacement,
   arrayToCoordinates,
@@ -271,6 +271,28 @@ export function orderResolver({ G }: { G: GObject }) {
             }
             if (movesToApply.some((move) => move.id === moveTwo?.id)) {
               applyMovesTwo = false;
+            }
+
+            // if new position is occupied as a result of previous push, recalculate push chain
+            const pieceOne = moveOne?.id ? getPiece(G, moveOne.id) : undefined;
+            const intersectingMoveOne = movesToApply.find((move) =>
+              isEqual(move.newPosition, moveOne?.newPosition),
+            );
+            if (intersectingMoveOne && pieceOne) {
+              const moveOneVector = getDisplacement(
+                pieceOne.position,
+                moveOne.newPosition,
+              );
+              const newPosition = addDisplacement(
+                intersectingMoveOne.newPosition,
+                moveOneVector,
+              );
+              const recalculatedPush: Move = {
+                id: intersectingMoveOne.id,
+                newPosition,
+              };
+              console.log('recalculatedPush', recalculatedPush);
+              movesToApply.push(recalculatedPush);
             }
 
             // queue up moves
