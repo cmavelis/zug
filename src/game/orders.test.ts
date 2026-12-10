@@ -12,6 +12,7 @@ import {
   resolveFromNotation,
 } from '@/game/test-utils';
 import { type PushRestrictionsConfig } from '@/game/zugzwang/config';
+import { crossingPushCases, opposedPushCases } from '@/game/edge-cases';
 
 const piecePriority3 = makeTestPiece({ id: 0, priority: 3 });
 const piecePriority1 = makeTestPiece({ id: 1, priority: 1 });
@@ -631,224 +632,63 @@ describe('push-diagonal', () => {
 });
 
 describe('tied non-orthogonal push-straight', () => {
-  test.each([
-    {
-      name: 'will cancel if opposed, none between',
-      board: `
-      |--|--|--|--|
-      |--|--|--|--|
-      |a1|b1|--|--|
-      |--|--|--|--|
-    `,
-      orders: 'b1pW,a1pE',
-      expected: `
-      |--|--|--|--|
-      |--|--|--|--|
-      |a1|b1|--|--|
-      |--|--|--|--|
-    `,
-    },
-    {
-      name: 'will cancel if opposed, 1 between',
-      board: `
-      |--|--|--|--|
-      |--|--|--|--|
-      |a1|a2|b1|--|
-      |--|--|--|--|
-    `,
-      orders: 'b1pW,a1pE',
-      expected: `
-      |--|--|--|--|
-      |--|--|--|--|
-      |a1|a2|b1|--|
-      |--|--|--|--|
-    `,
-    },
-    {
-      name: 'will cancel if opposed, 2 between',
-      board: `
-      |--|--|--|--|
-      |--|--|--|--|
-      |a1|a2|b2|b1|
-      |--|--|--|--|
-    `,
-      orders: 'b1pW,a1pE',
-      expected: `
-      |--|--|--|--|
-      |--|--|--|--|
-      |a1|a2|b2|b1|
-      |--|--|--|--|
-    `,
-    },
-    {
-      name: 'will not cancel if opposed but not conflicting',
-      board: `
-      |--|--|--|--|
-      |--|--|--|--|
-      |a1|a2|--|b1|
-      |--|--|--|--|
-    `,
-      orders: 'b1pW,a1pE',
-      expected: `
-      |--|--|--|--|
-      |--|--|--|--|
-      |a1|--|a2|b1|
-      |--|--|--|--|
-    `,
-    },
-  ])('$name', ({ board, orders, expected }) => {
+  test.each(opposedPushCases)('$name', ({ board, orders, expected }) => {
     expect(resolveFromNotation(board, orders)).toEqualBoard(expected);
   });
 });
 
 describe('tied orthogonal push-straight', () => {
-  test.each([
-    {
-      name: 'can push into a square being pushed out of',
-      board: `
-      |--|--|--|--|
-      |--|--|b1|--|
-      |a1|a2|b2|--|
-      |--|--|--|--|
-    `,
-      orders: 'b1pS,a1pE',
-      expected: `
-      |--|--|--|--|
-      |--|--|b1|--|
-      |a1|--|a2|--|
-      |--|--|b2|--|
-    `,
-    },
-    {
-      name: 'will cancel if targeting same square',
-      board: `
-        |--|--|--|--|
-        |a1|a2|--|--|
-        |--|b1|--|--|
-        |--|--|--|--|
-      `,
-      orders: 'b1pN,a1pE',
-      expected: `
-        |--|--|--|--|
-        |a1|a2|--|--|
-        |--|b1|--|--|
-        |--|--|--|--|
-      `,
-    },
-
-    {
-      name: 'piece can be pushed into second chain',
-      board: `
-        |--|--|--|--|
-        |a1|a2|b2|--|
-        |--|--|--|b3|
-        |--|--|--|b1|
-      `,
-      orders: 'b1pN,a1pE',
-      expected: `
-        |--|--|--|--|
-        |a1|--|a2|b2|
-        |--|--|--|--|
-        |--|--|--|b1|
-      `,
-    },
-    {
-      name: 'piece can be pushed into second chain, p2',
-      board: `
-        |a1|a2|--|--|
-        |--|--|a3|--|
-        |--|--|b3|--|
-        |--|--|b1|--|
-      `,
-      orders: 'b1pN,a1pE',
-      expected: `
-        |a1|--|a3|--|
-        |--|--|b3|--|
-        |--|--|--|--|
-        |--|--|b1|--|
-      `,
-    },
-    {
-      name: 'piece pushed into second chain bumps it off board, p1',
-      board: `
-        |--|--|--|--|
-        |a1|a2|b2|a3|
-        |--|--|--|b3|
-        |--|--|--|b1|
-      `,
-      orders: 'b1pN,a1pE',
-      expected: `
-        |--|--|--|a3|
-        |a1|--|a2|b2|
-        |--|--|--|--|
-        |--|--|--|b1|
-      `,
-    },
-    {
-      name: 'piece pushed into second chain bumps it off board, p2',
-      board: `
-        |a1|a2|a4|--|
-        |--|--|a3|--|
-        |--|--|b3|--|
-        |--|--|b1|--|
-      `,
-      orders: 'b1pN,a1pE',
-      expected: `
-        |a1|--|a3|a4|
-        |--|--|b3|--|
-        |--|--|--|--|
-        |--|--|b1|--|
-      `,
-    },
-    // {
-    //   name: 'piece gets pushed diagonally (sum vectors)',
-    //   board: `
-    //     |--|--|--|--|
-    //     |a1|a2|--|--|
-    //     |--|b1|--|--|
-    //     |--|--|--|--|
-    //   `,
-    //   orders: 'b1pN,a1pE',
-    //   expected: `
-    //     |--|--|a2|--|
-    //     |a1|--|--|--|
-    //     |--|b1|--|--|
-    //     |--|--|--|--|
-    //   `,
-    // },
-    // {
-    //   name: 'piece gets pushed diagonally and chains',
-    //   board: `
-    //     |--|--|--|--|
-    //     |--|--|a3|--|
-    //     |a1|a2|--|--|
-    //     |--|b1|--|--|
-    //   `,
-    //   orders: 'b1pN,a1pE',
-    //   expected: `
-    //     |--|--|--|a3|
-    //     |--|--|a2|--|
-    //     |a1|--|--|--|
-    //     |--|b1|--|--|
-    //   `,
-    // },
-    // {
-    //   name: 'will cancel if chains try to push to same square',
-    //   board: `
-    //   |--|--|a1|--|
-    //   |--|--|a2|--|
-    //   |b1|b2|--|--|
-    //   |--|--|--|--|
-    // `,
-    //   orders: 'a1pS,b1pE',
-    //   expected: `
-    //   |--|--|a1|--|
-    //   |--|--|a2|--|
-    //   |b1|b2|--|--|
-    //   |--|--|--|--|
-    // `,
-    // },
-  ])('$name', ({ board, orders, expected }) => {
+  test.each(crossingPushCases)('$name', ({ board, orders, expected }) => {
     expect(resolveFromNotation(board, orders)).toEqualBoard(expected);
   });
 });
+
+// Not yet implemented. Move these into `edge-cases.ts` once they pass.
+// {
+//   name: 'piece gets pushed diagonally (sum vectors)',
+//   board: `
+//     |--|--|--|--|
+//     |a1|a2|--|--|
+//     |--|b1|--|--|
+//     |--|--|--|--|
+//   `,
+//   orders: 'b1pN,a1pE',
+//   expected: `
+//     |--|--|a2|--|
+//     |a1|--|--|--|
+//     |--|b1|--|--|
+//     |--|--|--|--|
+//   `,
+// },
+// {
+//   name: 'piece gets pushed diagonally and chains',
+//   board: `
+//     |--|--|--|--|
+//     |--|--|a3|--|
+//     |a1|a2|--|--|
+//     |--|b1|--|--|
+//   `,
+//   orders: 'b1pN,a1pE',
+//   expected: `
+//     |--|--|--|a3|
+//     |--|--|a2|--|
+//     |a1|--|--|--|
+//     |--|b1|--|--|
+//   `,
+// },
+// {
+//   name: 'will cancel if chains try to push to same square',
+//   board: `
+//   |--|--|a1|--|
+//   |--|--|a2|--|
+//   |b1|b2|--|--|
+//   |--|--|--|--|
+// `,
+//   orders: 'a1pS,b1pE',
+//   expected: `
+//   |--|--|a1|--|
+//   |--|--|a2|--|
+//   |b1|b2|--|--|
+//   |--|--|--|--|
+// `,
+// },
