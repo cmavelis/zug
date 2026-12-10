@@ -1,5 +1,10 @@
 import { cloneDeep, countBy, forOwn, isEqual, remove, zip } from 'lodash';
-import { type Coordinates, getDisplacement } from '@/game/common';
+import {
+  type Coordinates,
+  getDisplacement,
+  isOppositeVector,
+  isOrthogonal,
+} from '@/game/common';
 import {
   addDisplacement,
   arrayToCoordinates,
@@ -232,8 +237,12 @@ export function orderResolver({ G }: { G: GObject }) {
         }
         case 'push-diagonal':
         case 'push-straight': {
-          // @ts-ignore -- Haven't explicitly checked the type of [1], but order priorities are unique
-          if (didMovesCancel(ordersToResolve[0], ordersToResolve[1])) {
+          const targetCheck = didMovesCancel(
+            // @ts-ignore -- Haven't explicitly checked the type of [1], but order priorities are unique
+            ordersToResolve[0],
+            ordersToResolve[1],
+          );
+          if (!targetCheck || targetCheck.targetEachOther) {
             break;
           }
           // pushArray: moves that should be applied to each piece pushed
@@ -259,6 +268,38 @@ export function orderResolver({ G }: { G: GObject }) {
           while (i >= 0) {
             const moveOne: Move | undefined = pushArrayOne[i];
             const moveTwo: Move | undefined = pushArrayTwo[i];
+
+            // target same spot from orthogonal directions
+            // => combine directions
+            if (moveOne && moveTwo && targetCheck.targetSameSquare) {
+              // NOTE: this doesn't cover mid-chain combination
+              const order1 = ordersToResolve[0];
+              const order2 = ordersToResolve[1] as
+                | PushStraightOrder
+                | PushDiagonalOrder;
+              if (isOppositeVector(order1?.toTarget, order2.toTarget)) {
+                applyMovesOne = false;
+                applyMovesTwo = false;
+                break;
+              }
+
+              //orthogonal
+              // TODO: normalize for diagonals summing to straight
+              const newPushVector = addDisplacement(
+                order1?.toTarget,
+                order2.toTarget,
+              );
+              // TODO: create actual new pushes
+              // const newPushOrder: OrderBase = {
+              //   sourcePieceId: moveOne.id,
+              //   toTarget: newPushVector,
+              //   owner:0,
+              //   priority:1
+              // }
+              // const newPushes =
+              movesToApply.push({ id: moveOne.id, newPosition: newPushVector });
+              break;
+            }
 
             // target same spot => cancel all pushes
             if (
@@ -599,8 +640,10 @@ export function orderResolver({ G }: { G: GObject }) {
 
     // noinspection RedundantIfStatementJS
     if (targetEachOther || targetSameSquare) {
-      // the moves "bounce", cancel the orders
-      return true;
+      return {
+        targetEachOther,
+        targetSameSquare,
+      };
     }
     return false;
   }

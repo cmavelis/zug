@@ -149,6 +149,25 @@ export const crossingPushStraightCases: EdgeCase[] = [
     |--|--|--|--|
   `,
   },
+  // // TODO: implement
+  // {
+  //   name: 'will cancel if chains try to push to same occupied square',
+  //   description:
+  //     'Chains that meet at the same square at the same time are also canceled.',
+  //   board: `
+  //   |--|--|a1|--|
+  //   |--|--|a2|--|
+  //   |b1|b2|b3|--|
+  //   |--|--|--|--|
+  // `,
+  //   orders: 'a1pS,b1pE',
+  //   expected: `
+  //   |--|--|a1|--|
+  //   |--|--|a2|--|
+  //   |b1|b2|--|--|
+  //   |--|--|--|b3|
+  // `,
+  // },
   {
     name: 'can push into a square being pushed out of',
     description:
