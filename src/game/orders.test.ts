@@ -768,22 +768,38 @@ describe('tied orthogonal push-straight', () => {
         |--|--|b1|--|
       `,
     },
-    // {
-    //   name: 'piece can be pushed into second chain, long',
-    //   board: `
-    //     |--|--|--|--|
-    //     |a1|a2|b2|a3|
-    //     |--|--|--|b3|
-    //     |--|--|--|b1|
-    //   `,
-    //   orders: 'b1pN,a1pE',
-    //   expected: `
-    //     |--|--|--|a3|
-    //     |a1|--|a2|b2|
-    //     |--|--|--|--|
-    //     |--|--|--|b1|
-    //   `,
-    // },
+    {
+      name: 'piece can be pushed into second chain and continue, p1',
+      board: `
+        |--|--|--|--|
+        |a1|a2|b2|a3|
+        |--|--|--|b3|
+        |--|--|--|b1|
+      `,
+      orders: 'b1pN,a1pE',
+      expected: `
+        |--|--|--|a3|
+        |a1|--|a2|b2|
+        |--|--|--|--|
+        |--|--|--|b1|
+      `,
+    },
+    {
+      name: 'piece can be pushed into second chain and continue, p2',
+      board: `
+        |a1|a2|a4|--|
+        |--|--|a3|--|
+        |--|--|b3|--|
+        |--|--|b1|--|
+      `,
+      orders: 'b1pN,a1pE',
+      expected: `
+        |a1|--|a3|a4|
+        |--|--|b3|--|
+        |--|--|--|--|
+        |--|--|b1|--|
+      `,
+    },
     // {
     //   name: 'piece gets pushed diagonally (sum vectors)',
     //   board: `
