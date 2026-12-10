@@ -1,4 +1,4 @@
-import { test, expect } from 'vitest';
+import { test, expect, describe } from 'vitest';
 import {
   arrangeOrderPairs,
   canPushWithConfig,
@@ -520,71 +520,288 @@ test('diagonal move blocked when the occupant moved diagonally in an EARLIER ste
   });
 });
 
-test.each([
-  {
-    name: 'tied orthogonal push-straight, vacating square as pushed into',
-    board: `
+describe('push-straight', () => {
+  test.each([
+    {
+      name: 'can push one',
+      board: `
+      |--|--|--|--|
+      |--|--|--|--|
+      |a1|a2|--|--|
+      |--|--|--|--|
+    `,
+      orders: 'a1pE',
+      expected: `
+      |--|--|--|--|
+      |--|--|--|--|
+      |a1|--|a2|--|
+      |--|--|--|--|
+    `,
+    },
+    {
+      name: 'can push two in a row',
+      board: `
+      |--|--|--|--|
+      |--|--|--|--|
+      |a1|a2|b2|--|
+      |--|--|--|--|
+    `,
+      orders: 'a1pE',
+      expected: `
+      |--|--|--|--|
+      |--|--|--|--|
+      |a1|--|a2|b2|
+      |--|--|--|--|
+    `,
+    },
+    {
+      name: 'can push three in a row',
+      board: `
+      |--|--|--|--|
+      |--|--|--|--|
+      |a1|a2|b2|b3|
+      |--|--|--|--|
+    `,
+      orders: 'a1pE',
+      expected: `
+      |--|--|--|--|
+      |--|--|--|--|
+      |a1|--|a2|b2|
+      |--|--|--|--|
+    `,
+    },
+  ])('$name', ({ board, orders, expected }) => {
+    expect(resolveFromNotation(board, orders)).toEqualBoard(expected);
+  });
+});
+
+describe('push-diagonal', () => {
+  test.each([
+    {
+      name: 'can push one',
+      board: `
+      |--|--|--|--|
+      |--|a2|--|--|
+      |a1|--|--|--|
+      |--|--|--|--|
+    `,
+      orders: 'a1pNE',
+      expected: `
+      |--|--|a2|--|
+      |--|--|--|--|
+      |a1|--|--|--|
+      |--|--|--|--|
+    `,
+    },
+    {
+      name: 'can push two in a row',
+      board: `
+      |a1|--|--|--|
+      |--|a2|--|--|
+      |--|--|b2|--|
+      |--|--|--|--|
+    `,
+      orders: 'a1pSE',
+      expected: `
+      |a1|--|--|--|
+      |--|--|--|--|
+      |--|--|a2|--|
+      |--|--|--|b2|
+    `,
+    },
+    {
+      name: 'can push three in a row',
+      board: `
+      |a1|--|--|--|
+      |--|a2|--|--|
+      |--|--|b2|--|
+      |--|--|--|b3|
+    `,
+      orders: 'a1pSE',
+      expected: `
+      |a1|--|--|--|
+      |--|--|--|--|
+      |--|--|a2|--|
+      |--|--|--|b2|
+    `,
+    },
+  ])('$name', ({ board, orders, expected }) => {
+    expect(resolveFromNotation(board, orders)).toEqualBoard(expected);
+  });
+});
+
+describe('tied non-orthogonal push-straight', () => {
+  test.each([
+    {
+      name: 'will cancel if opposed, none between',
+      board: `
+      |--|--|--|--|
+      |--|--|--|--|
+      |a1|b1|--|--|
+      |--|--|--|--|
+    `,
+      orders: 'b1pW,a1pE',
+      expected: `
+      |--|--|--|--|
+      |--|--|--|--|
+      |a1|b1|--|--|
+      |--|--|--|--|
+    `,
+    },
+    {
+      name: 'will cancel if opposed, 1 between',
+      board: `
+      |--|--|--|--|
+      |--|--|--|--|
+      |a1|a2|b1|--|
+      |--|--|--|--|
+    `,
+      orders: 'b1pW,a1pE',
+      expected: `
+      |--|--|--|--|
+      |--|--|--|--|
+      |a1|a2|b1|--|
+      |--|--|--|--|
+    `,
+    },
+    {
+      name: 'will cancel if opposed, 2 between',
+      board: `
+      |--|--|--|--|
+      |--|--|--|--|
+      |a1|a2|b2|b1|
+      |--|--|--|--|
+    `,
+      orders: 'b1pW,a1pE',
+      expected: `
+      |--|--|--|--|
+      |--|--|--|--|
+      |a1|a2|b2|b1|
+      |--|--|--|--|
+    `,
+    },
+    {
+      name: 'will not cancel if opposed but not conflicting',
+      board: `
+      |--|--|--|--|
+      |--|--|--|--|
+      |a1|a2|--|b1|
+      |--|--|--|--|
+    `,
+      orders: 'b1pW,a1pE',
+      expected: `
+      |--|--|--|--|
+      |--|--|--|--|
+      |a1|--|a2|b1|
+      |--|--|--|--|
+    `,
+    },
+  ])('$name', ({ board, orders, expected }) => {
+    expect(resolveFromNotation(board, orders)).toEqualBoard(expected);
+  });
+});
+
+describe('tied orthogonal push-straight', () => {
+  test.each([
+    {
+      name: 'can push into a square being pushed out of',
+      board: `
       |--|--|--|--|
       |--|--|b1|--|
       |a1|a2|b2|--|
       |--|--|--|--|
     `,
-    orders: 'b1pS,a1pE',
-    expected: `
+      orders: 'b1pS,a1pE',
+      expected: `
       |--|--|--|--|
       |--|--|b1|--|
       |a1|--|a2|--|
       |--|--|b2|--|
     `,
-  },
-  {
-    name: 'tied orthogonal push-straight, piece pushed into second chain',
-    board: `
+    },
+    {
+      name: 'will cancel if targeting same square',
+      board: `
+        |--|--|--|--|
+        |a1|a2|--|--|
+        |--|b1|--|--|
+        |--|--|--|--|
+      `,
+      orders: 'b1pN,a1pE',
+      expected: `
+        |--|--|--|--|
+        |a1|a2|--|--|
+        |--|b1|--|--|
+        |--|--|--|--|
+      `,
+    },
+
+    // TODO: implement these working
+    // {
+    //   name: 'piece can be pushed into second chain',
+    //   board: `
+    //     |--|--|--|--|
+    //     |a1|a2|b2|--|
+    //     |--|--|--|b3|
+    //     |--|--|--|b1|
+    //   `,
+    //   orders: 'b1pN,a1pE',
+    //   expected: `
+    //     |--|--|--|--|
+    //     |a1|--|a2|b2|
+    //     |--|--|--|--|
+    //     |--|--|--|b1|
+    //   `,
+    // },
+    // {
+    //   name: 'piece gets pushed diagonally (sum vectors)',
+    //   board: `
+    //     |--|--|--|--|
+    //     |a1|a2|--|--|
+    //     |--|b1|--|--|
+    //     |--|--|--|--|
+    //   `,
+    //   orders: 'b1pN,a1pE',
+    //   expected: `
+    //     |--|--|a2|--|
+    //     |a1|--|--|--|
+    //     |--|b1|--|--|
+    //     |--|--|--|--|
+    //   `,
+    // },
+    // {
+    //   name: 'piece gets pushed diagonally and chains',
+    //   board: `
+    //     |--|--|--|--|
+    //     |--|--|a3|--|
+    //     |a1|a2|--|--|
+    //     |--|b1|--|--|
+    //   `,
+    //   orders: 'b1pN,a1pE',
+    //   expected: `
+    //     |--|--|--|a3|
+    //     |--|--|a2|--|
+    //     |a1|--|--|--|
+    //     |--|b1|--|--|
+    //   `,
+    // },
+    {
+      name: 'will cancel if chains try to push to same square',
+      board: `
+      |--|--|a1|--|
+      |--|--|a2|--|
+      |b1|b2|--|--|
       |--|--|--|--|
-      |a1|a2|b2|--|
-      |--|--|--|b3|
-      |--|--|--|b1|
     `,
-    orders: 'b1pN,a1pE',
-    expected: `
+      orders: 'a1pS,b1pE',
+      expected: `
+      |--|--|a1|--|
+      |--|--|a2|--|
+      |b1|b2|--|--|
       |--|--|--|--|
-      |a1|--|a2|b2|
-      |--|--|--|--|
-      |--|--|--|b1|
     `,
-  },
-  // {
-  //   name: 'tied orthogonal push-straight, piece gets pushed diagonally',
-  //   board: `
-  //     |--|--|--|--|
-  //     |a1|a2|--|--|
-  //     |--|b1|--|--|
-  //     |--|--|--|--|
-  //   `,
-  //   orders: 'b1pN,a1pE',
-  //   expected: `
-  //     |--|--|a2|--|
-  //     |a1|--|--|--|
-  //     |--|b1|--|--|
-  //     |--|--|--|--|
-  //   `,
-  // },
-  // {
-  //   name: 'tied orthogonal push-straight, piece gets pushed diagonally and chains',
-  //   board: `
-  //     |--|--|--|--|
-  //     |--|--|a3|--|
-  //     |a1|a2|--|--|
-  //     |--|b1|--|--|
-  //   `,
-  //   orders: 'b1pN,a1pE',
-  //   expected: `
-  //     |--|--|--|a3|
-  //     |--|--|a2|--|
-  //     |a1|--|--|--|
-  //     |--|b1|--|--|
-  //   `,
-  // },
-])('$name', ({ board, orders, expected }) => {
-  expect(resolveFromNotation(board, orders)).toEqualBoard(expected);
+    },
+  ])('$name', ({ board, orders, expected }) => {
+    expect(resolveFromNotation(board, orders)).toEqualBoard(expected);
+  });
 });

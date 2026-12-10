@@ -231,6 +231,7 @@ export function orderResolver({ G }: { G: GObject }) {
           let applyMovesOne = true;
           let applyMovesTwo = true;
 
+          // pairwise intent resolution
           let i = 0;
           while (i >= 0) {
             const moveOne: Move | undefined = pushArrayOne[i];
