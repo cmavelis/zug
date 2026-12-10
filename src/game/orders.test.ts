@@ -769,7 +769,7 @@ describe('tied orthogonal push-straight', () => {
       `,
     },
     {
-      name: 'piece can be pushed into second chain and continue, p1',
+      name: 'piece pushed into second chain bumps it off board, p1',
       board: `
         |--|--|--|--|
         |a1|a2|b2|a3|
@@ -785,7 +785,7 @@ describe('tied orthogonal push-straight', () => {
       `,
     },
     {
-      name: 'piece can be pushed into second chain and continue, p2',
+      name: 'piece pushed into second chain bumps it off board, p2',
       board: `
         |a1|a2|a4|--|
         |--|--|a3|--|

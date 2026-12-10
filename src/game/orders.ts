@@ -298,9 +298,17 @@ export function orderResolver({ G }: { G: GObject }) {
 
             // if new position is occupied as a result of previous push, recalculate push chain
             // both are computed before either is queued so neither player's push sees the other's
-            // TODO: need to affect pushArrayOne/Two to continue the new push
-            const recalculatedPushOne = recalculatePush(G, moveOne, movesToApply);
-            const recalculatedPushTwo = recalculatePush(G, moveTwo, movesToApply);
+            // skipped for a chain that has already been stopped, so its dropped moves can't bump pieces
+            const recalculatedPushOne = recalculatePush(
+              G,
+              applyMovesOne ? moveOne : undefined,
+              movesToApply,
+            );
+            const recalculatedPushTwo = recalculatePush(
+              G,
+              applyMovesTwo ? moveTwo : undefined,
+              movesToApply,
+            );
             if (recalculatedPushOne) movesToApply.push(recalculatedPushOne);
             if (recalculatedPushTwo) movesToApply.push(recalculatedPushTwo);
 
