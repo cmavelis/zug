@@ -97,9 +97,9 @@ export const opposedPushCases: EdgeCase[] = [
 /** tied orthogonal pushes */
 export const crossingPushStraightCases: EdgeCase[] = [
   {
-    name: 'will cancel if targeting same square',
+    name: 'will combine if targeting the same square',
     description:
-      'If both players push into the same square at the same time, both pushes cancel.',
+      'If both players push into the same square at the same time, the pushes add up to a diagonal.',
     board: `
       |--|--|--|--|
       |a1|a2|--|--|
@@ -108,10 +108,27 @@ export const crossingPushStraightCases: EdgeCase[] = [
     `,
     orders: 'b1pN,a1pE',
     expected: `
-      |--|--|--|--|
-      |a1|a2|--|--|
+      |--|--|a2|--|
+      |a1|--|--|--|
       |--|b1|--|--|
       |--|--|--|--|
+    `,
+  },
+  {
+    name: 'will combine if targeting the same square, and continue pushing',
+    description: 'The resulting diagonal push can create a new chain',
+    board: `
+      |--|--|--|--|
+      |--|--|a3|--|
+      |a1|a2|--|--|
+      |--|b1|--|--|
+    `,
+    orders: 'b1pN,a1pE',
+    expected: `
+      |--|--|--|a3|
+      |--|--|a2|--|
+      |a1|--|--|--|
+      |--|b1|--|--|
     `,
   },
   {
@@ -222,9 +239,9 @@ export const crossingPushStraightCases: EdgeCase[] = [
 
 export const crossingPushDiagonalCases: EdgeCase[] = [
   {
-    name: 'will cancel if targeting same square',
-    description:
-      'If both players push into the same square at the same time, both pushes cancel.',
+    name: 'will combine into a straight push',
+    // description:
+    //   'If both players push into the same square at the same time, both pushes cancel.',
     board: `
       |--|--|--|--|
       |a1|--|--|--|
@@ -235,7 +252,25 @@ export const crossingPushDiagonalCases: EdgeCase[] = [
     expected: `
       |--|--|--|--|
       |a1|--|--|--|
-      |--|a2|--|--|
+      |--|--|a2|--|
+      |b1|--|--|--|
+    `,
+  },
+  {
+    name: 'will combine into a straight push, and continue pushing',
+    // description:
+    //   'If both players push into the same square at the same time, both pushes cancel.',
+    board: `
+      |--|--|--|--|
+      |a1|--|--|--|
+      |--|a2|a3|--|
+      |b1|--|--|--|
+    `,
+    orders: 'b1pNE,a1pSE',
+    expected: `
+      |--|--|--|--|
+      |a1|--|--|--|
+      |--|--|a2|a3|
       |b1|--|--|--|
     `,
   },
