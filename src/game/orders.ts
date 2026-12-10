@@ -2,8 +2,8 @@ import { cloneDeep, countBy, forOwn, isEqual, remove, zip } from 'lodash';
 import {
   type Coordinates,
   getDisplacement,
-  isOppositeVector,
   isOrthogonal,
+  sumToUnitVector,
 } from '@/game/common';
 import {
   addDisplacement,
@@ -242,7 +242,7 @@ export function orderResolver({ G }: { G: GObject }) {
             ordersToResolve[0],
             ordersToResolve[1],
           );
-          if (!targetCheck || targetCheck.targetEachOther) {
+          if (targetCheck && targetCheck.targetEachOther) {
             break;
           }
           // pushArray: moves that should be applied to each piece pushed
@@ -271,33 +271,36 @@ export function orderResolver({ G }: { G: GObject }) {
 
             // target same spot from orthogonal directions
             // => combine directions
-            if (moveOne && moveTwo && targetCheck.targetSameSquare) {
+            if (
+              moveOne &&
+              moveTwo &&
+              targetCheck &&
+              targetCheck.targetSameSquare
+            ) {
               // NOTE: this doesn't cover mid-chain combination
               const order1 = ordersToResolve[0];
               const order2 = ordersToResolve[1] as
                 | PushStraightOrder
                 | PushDiagonalOrder;
-              if (isOppositeVector(order1?.toTarget, order2.toTarget)) {
-                applyMovesOne = false;
-                applyMovesTwo = false;
+
+              // tied pushes of the same type into the same square are either
+              // opposed (cancel) or orthogonal (combine)
+              const sharedTarget = getPiece(G, moveOne.id);
+              if (
+                !sharedTarget ||
+                !isOrthogonal(order1.toTarget, order2.toTarget)
+              ) {
                 break;
               }
 
-              //orthogonal
-              // TODO: normalize for diagonals summing to straight
-              const newPushVector = addDisplacement(
-                order1?.toTarget,
+              const normalizedVectorSum = sumToUnitVector(
+                order1.toTarget,
                 order2.toTarget,
               );
-              // TODO: create actual new pushes
-              // const newPushOrder: OrderBase = {
-              //   sourcePieceId: moveOne.id,
-              //   toTarget: newPushVector,
-              //   owner:0,
-              //   priority:1
-              // }
-              // const newPushes =
-              movesToApply.push({ id: moveOne.id, newPosition: newPushVector });
+              // the combined push starts a fresh chain from the shared target
+              movesToApply.push(
+                ...getPushes(sharedTarget, normalizedVectorSum),
+              );
               break;
             }
 

@@ -42,6 +42,14 @@ export const addDisplacement = (
   return { x: start.x + displacement.x, y: start.y + displacement.y };
 };
 
+export const sumToUnitVector = (vector1: Coordinates, vector2: Coordinates) => {
+  const summed = addDisplacement(vector1, vector2);
+  return {
+    x: Math.sign(summed.x),
+    y: Math.sign(summed.y),
+  };
+};
+
 export const isOppositeVector = (
   vector1: Coordinates,
   vector2: Coordinates,
