@@ -225,15 +225,12 @@ export function orderResolver({ G }: { G: GObject }) {
           break;
         case 'move-straight':
         case 'move-diagonal': {
-          // @ts-ignore -- Haven't explicitly checked the type of [1], but order priorities are unique
-          if (didMovesCancel(ordersToResolve[0], ordersToResolve[1])) {
+          // order priorities are unique, so a tied order is the same type
+          const [moveOne, moveTwo] = ordersToResolve as [MoveOrder, MoveOrder];
+          if (didMovesCancel(moveOne, moveTwo)) {
             break;
           }
-          const moveArray = [];
-          moveArray.push(...applyMove(ordersToResolve[0]));
-          // @ts-ignore -- Haven't explicitly checked the type of [1], but order priorities are unique
-          moveArray.push(...applyMove(ordersToResolve[1]));
-          movePieces(G, moveArray);
+          movePieces(G, [...applyMove(moveOne), ...applyMove(moveTwo)]);
           break;
         }
         case 'push-diagonal':
@@ -371,10 +368,15 @@ export function orderResolver({ G }: { G: GObject }) {
           movePieces(G, movesToApply);
           break;
         }
-        case 'place':
-          applyPlace(ordersToResolve[0]);
-          // @ts-ignore -- Haven't explicitly checked the type of [1], but order priorities are unique
-          applyPlace(ordersToResolve[1]);
+        case 'place': {
+          // order priorities are unique, so a tied order is the same type
+          const [placeOne, placeTwo] = ordersToResolve as [
+            PlaceOrder,
+            PlaceOrder,
+          ];
+          applyPlace(placeOne);
+          applyPlace(placeTwo);
+        }
       }
       if (G.config.outOfBounds === 'immediate' || !G.config.outOfBounds) {
         pieceIDsToRemove.push(...findOutOfBoundsPieces(G));
@@ -475,7 +477,7 @@ export function orderResolver({ G }: { G: GObject }) {
   }
 
   // return array of "pushes" to be applied
-  function applyMove(order: MoveStraightOrder | MoveDiagonalOrder): Move[] {
+  function applyMove(order: MoveOrder): Move[] {
     const movedPiece = pieces.find((p) => p.id === order.sourcePieceId);
     // piece might be removed prior to action
     if (!movedPiece) {
