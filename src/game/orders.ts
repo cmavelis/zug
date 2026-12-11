@@ -84,6 +84,7 @@ export interface PlaceOrder extends OrderBase {
 }
 
 type MoveOrder = MoveStraightOrder | MoveDiagonalOrder;
+type PushOrder = PushStraightOrder | PushDiagonalOrder;
 
 export type Order =
   | MoveOrder
@@ -237,26 +238,24 @@ export function orderResolver({ G }: { G: GObject }) {
         }
         case 'push-diagonal':
         case 'push-straight': {
-          const targetCheck = didMovesCancel(
-            // @ts-ignore -- Haven't explicitly checked the type of [1], but order priorities are unique
-            ordersToResolve[0],
-            ordersToResolve[1],
-          );
+          // order priorities are unique, so a tied order is the same type
+          const [pushOne, pushTwo] = ordersToResolve as [PushOrder, PushOrder];
+          const targetCheck = didMovesCancel(pushOne, pushTwo);
           if (targetCheck && targetCheck.targetEachOther) {
             break;
           }
           // pushArray: moves that should be applied to each piece pushed
-          const pushArrayOne = applyPush(ordersToResolve[0]);
-          // @ts-ignore -- Haven't explicitly checked the type of [1], but order priorities are unique
-          const pushArrayTwo = applyPush(ordersToResolve[1]);
+          const pushArrayOne = applyPush(pushOne);
+          const pushArrayTwo = applyPush(pushTwo);
           /**
            * *** filtering push arrays
            * situation 1:
            * - slide past
            * - - if `id` has already been moved => skip rest of array
            * situation 2:
-           * - target same square
-           * - - if same space targeted at same time, cancel moves (for now, maybe add vectors in future)
+           * - chains collide (same square, or swapping squares)
+           * - - both chains are blocked from the front, so all their moves are dropped
+           * - - if they collide on an occupied square, its piece gets the combined push
            */
 
           const movesToApply: Move[] = [];
@@ -272,37 +271,30 @@ export function orderResolver({ G }: { G: GObject }) {
             // both chains reach the same piece at the same time
             // => combine directions on that piece
             if (moveOne && moveTwo && moveOne.id === moveTwo.id) {
-              const order1 = ordersToResolve[0];
-              const order2 = ordersToResolve[1] as
-                | PushStraightOrder
-                | PushDiagonalOrder;
+              // the pieces behind the shared piece are blocked either way,
+              // so their moves are dropped
+              movesToApply.length = 0;
 
               // tied pushes of the same type into the same square are either
               // opposed (cancel) or orthogonal (combine)
               const sharedTarget = getPiece(G, moveOne.id);
               if (
                 !sharedTarget ||
-                !isOrthogonal(order1.toTarget, order2.toTarget)
+                !isOrthogonal(pushOne.toTarget, pushTwo.toTarget)
               ) {
-                movesToApply.length = 0;
                 break;
               }
 
               const normalizedVectorSum = sumToUnitVector(
-                order1.toTarget,
-                order2.toTarget,
+                pushOne.toTarget,
+                pushTwo.toTarget,
               );
-              // the combined push starts a fresh chain from the shared target;
-              // the pieces behind it were blocked, so their moves are dropped
-              movesToApply.length = 0;
+              // the combined push starts a fresh chain from the shared target
               movesToApply.push(
                 ...getPushes(sharedTarget, normalizedVectorSum),
               );
               break;
             }
-
-            // chains collide => both are blocked from the front, so every
-            // move queued for them so far is dropped (movesToApply.length = 0)
 
             // target same spot => cancel all pushes
             if (
@@ -532,7 +524,7 @@ export function orderResolver({ G }: { G: GObject }) {
   }
 
   // return array of "pushes" to be applied
-  function applyPush(order: PushStraightOrder | PushDiagonalOrder): Move[] {
+  function applyPush(order: PushOrder): Move[] {
     const pushingPiece = pieces.find((p) => p.id === order.sourcePieceId);
     // piece might be removed prior to action
     if (!pushingPiece) {
@@ -633,7 +625,7 @@ export function orderResolver({ G }: { G: GObject }) {
     return pushesArray;
   }
 
-  function didMovesCancel(order1: MoveOrder, order2: MoveOrder) {
+  function didMovesCancel(order1: OrderBase, order2: OrderBase) {
     const movedPiece1 = pieces.find((p) => p.id === order1.sourcePieceId);
     if (!movedPiece1) {
       return false;
