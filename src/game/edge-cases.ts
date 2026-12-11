@@ -149,7 +149,6 @@ export const crossingPushStraightCases: EdgeCase[] = [
     |--|--|--|--|
   `,
   },
-  // // TODO: implement
   {
     name: 'will cancel if chains try to push to same occupied square',
     description:

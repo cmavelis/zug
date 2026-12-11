@@ -658,37 +658,3 @@ describe('tied orthogonal push-diagonal', () => {
     },
   );
 });
-
-// Not yet implemented. Move these into `edge-cases.ts` once they pass.
-// {
-//   name: 'piece gets pushed diagonally (sum vectors)',
-//   board: `
-//     |--|--|--|--|
-//     |a1|a2|--|--|
-//     |--|b1|--|--|
-//     |--|--|--|--|
-//   `,
-//   orders: 'b1pN,a1pE',
-//   expected: `
-//     |--|--|a2|--|
-//     |a1|--|--|--|
-//     |--|b1|--|--|
-//     |--|--|--|--|
-//   `,
-// },
-// {
-//   name: 'piece gets pushed diagonally and chains',
-//   board: `
-//     |--|--|--|--|
-//     |--|--|a3|--|
-//     |a1|a2|--|--|
-//     |--|b1|--|--|
-//   `,
-//   orders: 'b1pN,a1pE',
-//   expected: `
-//     |--|--|--|a3|
-//     |--|--|a2|--|
-//     |a1|--|--|--|
-//     |--|b1|--|--|
-//   `,
-// },

@@ -649,7 +649,6 @@ export function orderResolver({ G }: { G: GObject }) {
     const targetEachOther =
       isEqual(target1, movedPiece2.position) &&
       isEqual(target2, movedPiece1.position);
-    // TODO: remove this condition from tied pushes
     const targetSameSquare = isEqual(target1, target2);
 
     // noinspection RedundantIfStatementJS
