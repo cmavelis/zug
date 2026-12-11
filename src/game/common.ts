@@ -42,11 +42,23 @@ export const addDisplacement = (
   return { x: start.x + displacement.x, y: start.y + displacement.y };
 };
 
+export const sumToUnitVector = (vector1: Coordinates, vector2: Coordinates) => {
+  const summed = addDisplacement(vector1, vector2);
+  return {
+    x: Math.sign(summed.x),
+    y: Math.sign(summed.y),
+  };
+};
+
 export const isOppositeVector = (
   vector1: Coordinates,
   vector2: Coordinates,
 ) => {
   return vector1.x === -vector2.x && vector1.y === -vector2.y;
+};
+
+export const isOrthogonal = (vector1: Coordinates, vector2: Coordinates) => {
+  return vector1.x * vector2.x + vector1.y * vector2.y === 0;
 };
 
 export const doesIndexMatchCoordinate = ({

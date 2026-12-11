@@ -1,3 +1,4 @@
+/// <reference types="vitest" />
 import { fileURLToPath, URL } from 'node:url';
 
 import { defineConfig } from 'vite';
@@ -37,6 +38,11 @@ export default defineConfig((config) => {
     // fixes local dev, vite trying to bundle react from boardgame.io
     optimizeDeps: {
       exclude: ['react'],
+    },
+    test: {
+      setupFiles: [
+        fileURLToPath(new URL('./src/test-setup.ts', import.meta.url)),
+      ],
     },
   };
 });
