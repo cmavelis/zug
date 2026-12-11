@@ -58,8 +58,7 @@ export const isOppositeVector = (
 };
 
 export const isOrthogonal = (vector1: Coordinates, vector2: Coordinates) => {
-  const dotProduct = vector1.x * vector2.x + vector1.y * vector2.y;
-  return Math.abs(dotProduct) < 1e-10;
+  return vector1.x * vector2.x + vector1.y * vector2.y === 0;
 };
 
 export const doesIndexMatchCoordinate = ({
