@@ -46,7 +46,7 @@ test('two guests can create, join and play a turn', async ({
     playerOne.getByRole('heading', { name: 'Matches Lobby' }),
   ).toBeVisible();
   await playerOne.getByRole('button', { name: 'Basic' }).click();
-  await expect(playerOne).toHaveURL(/\/match\/\w+/);
+  await expect(playerOne).toHaveURL(/\/match\/[\w-]+/);
   await expect(boardPieces(playerOne)).toHaveCount(8);
   await expect(endTurnButton(playerOne)).toBeDisabled();
   const matchURL = playerOne.url();

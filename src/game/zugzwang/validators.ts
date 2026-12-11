@@ -196,9 +196,11 @@ export function getValidSquaresForOrder({
       rawVectors.push({ x: 0, y: playerID === 0 ? y : -y }),
     );
 
-    const translatedVectors = rawVectors.map((vector) => {
-      return addDisplacement(vector, origin);
-    });
+    // a 0 in xAllowed/yAllowed (e.g. move-straight's xAllowed: [0]) yields a
+    // zero vector, which would target the acting piece's own square
+    const translatedVectors = rawVectors
+      .filter((vector) => vector.x !== 0 || vector.y !== 0)
+      .map((vector) => addDisplacement(vector, origin));
 
     return translatedVectors;
   }
