@@ -1,7 +1,16 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import { SignInButton, useAuth } from '@clerk/vue';
 import { usePushNotifications } from '@/composables/usePushNotifications';
 import { useToast } from '@/composables/useToast';
+import { useUser } from '@/composables/useUser';
+
+// Sections are gated by user type: 'anonymous' has nothing to configure yet,
+// guests and Clerk users can both get notifications. Put account-only
+// settings behind userType === 'clerk'.
+const { userType } = useUser();
+// before Clerk loads, a signed-in user looks like a guest or anonymous
+const { isLoaded } = useAuth();
 
 const {
   isSupported,
@@ -56,8 +65,17 @@ const toggle = async () => {
   <main class="settings">
     <h1>Settings</h1>
 
-    <section>
-      <h2>Notifications</h2>
+    <template v-if="!isLoaded" />
+
+    <section v-else-if="userType === 'anonymous'">
+      <p class="status">
+        Sign in, or start a game as a guest, to change your settings.
+      </p>
+      <SignInButton />
+    </section>
+
+    <section v-else>
+      <h2>App notifications</h2>
       <p class="status">{{ status }}</p>
       <button v-if="canToggle" :disabled="isBusy" @click="toggle">
         <i class="pi pi-bell" />

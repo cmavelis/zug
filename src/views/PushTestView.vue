@@ -101,7 +101,7 @@ onMounted(() => {
     <p v-if="needsInstall" class="hint">
       On iOS, push only works from the installed app. Tap <b>Share</b> →
       <b>Add to Home Screen</b>, then open zug from the home screen, sign in,
-      and come back here from your account menu → <b>Settings</b>.
+      and come back here from <b>Notification settings</b> (bell icon).
     </p>
 
     <table>

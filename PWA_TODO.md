@@ -17,12 +17,13 @@ description, or delete the file, before merging.
 
 ## Before going public
 
-Push is live but low-key: the bell isn't in the nav. Signed-in users reach
-notifications through the Clerk account menu → Settings (`/settings`), which
-links to `/push-test`. Guests have no way in.
+Push is live but low-key: the on/off toggle isn't in the nav. Notifications live on
+`/settings`, which links to `/push-test`. Signed-in users reach it from the
+Clerk account menu; guests from the bell next to Sign in. Visitors who are
+neither don't see a way in.
 
-- [ ] Put `<NotificationToggle v-if="userName" />` back in the `App.vue` nav,
-      or give guests another way to reach `/settings`.
+- [ ] Decide whether to put `<NotificationToggle v-if="userName" />` back in
+      the `App.vue` nav as well.
 
 ## Needs manual testing
 

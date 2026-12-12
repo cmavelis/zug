@@ -1,4 +1,5 @@
 import { computed, ref } from 'vue';
+import { useAuth } from '@clerk/vue';
 import { useClerkUser } from '@/composables/useClerkUser';
 
 export interface LocalStorageGuest {
@@ -6,11 +7,24 @@ export interface LocalStorageGuest {
   token: string;
 }
 
+export type UserType = 'clerk' | 'guest' | 'anonymous';
+
 const guestKey = 'zug-guest-user';
 
+export const getGuestData = (): LocalStorageGuest | null => {
+  const data = localStorage.getItem(guestKey);
+  if (data) {
+    return JSON.parse(data);
+  }
+  return null;
+};
+
+// shared so every component sees a guest as soon as one is created
+const guestData = ref(getGuestData());
+
 export const useUser = () => {
-  const guestData = ref(getGuestData());
   const { clerkUsername } = useClerkUser();
+  const { isSignedIn } = useAuth();
 
   const createNewGuest = async () => {
     const res = await fetch('/api/guest/login', {
@@ -45,18 +59,15 @@ export const useUser = () => {
 
   const userName = computed(() => clerkUsername.value || guestData.value?.id);
 
-  return { guestData, setGuestData, createNewGuest, userName };
+  const userType = computed<UserType>(() => {
+    if (isSignedIn.value) return 'clerk';
+    return guestData.value ? 'guest' : 'anonymous';
+  });
+
+  return { guestData, setGuestData, createNewGuest, userName, userType };
 };
 const setGuestData = (payload: LocalStorageGuest) => {
   localStorage.setItem(guestKey, JSON.stringify(payload));
-};
-
-export const getGuestData = (): LocalStorageGuest | null => {
-  const data = localStorage.getItem(guestKey);
-  if (data) {
-    return JSON.parse(data);
-  }
-  return null;
 };
 
 const isGuestResponse = (

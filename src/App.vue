@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { RouterLink, RouterView } from 'vue-router';
+import { RouterLink, RouterView, useRouter } from 'vue-router';
 import { SignedIn, SignedOut, SignInButton, UserButton } from '@clerk/vue';
 import Toast from 'primevue/toast';
 import { BOARD_PIXEL_SIZE } from '@/constants';
@@ -14,8 +14,9 @@ const root = document.querySelector(':root');
 root.style.setProperty('--square-size', squareSize);
 // initialize clerk composable
 useClerkUser();
-const { userName } = useUser();
+const { userName, userType } = useUser();
 usePushSubscriptionSync();
+const router = useRouter();
 </script>
 
 <template>
@@ -30,13 +31,23 @@ usePushSubscriptionSync();
 
         <div>
           <SignedOut>
-            <SignInButton />
+            <span class="signed-out-actions">
+              <SignInButton />
+              <button
+                v-if="userType === 'guest'"
+                v-tooltip.bottom="'Notification settings'"
+                aria-label="Notification settings"
+                @click="router.push('/settings')"
+              >
+                <i class="pi pi-bell" />
+              </button>
+            </span>
           </SignedOut>
           <SignedIn>
             <UserButton>
               <UserButton.MenuItems>
-                <UserButton.Link label="Settings" href="/settings">
-                  <template #labelIcon><i class="pi pi-cog" /></template>
+                <UserButton.Link label="Notification settings" href="/settings">
+                  <template #labelIcon><i class="pi pi-bell" /></template>
                 </UserButton.Link>
               </UserButton.MenuItems>
             </UserButton>
@@ -101,6 +112,11 @@ nav > * {
 
 nav > *:first-child {
   border: 0;
+}
+
+.signed-out-actions {
+  display: inline-flex;
+  gap: 4px;
 }
 
 a {
