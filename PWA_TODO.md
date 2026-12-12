@@ -15,6 +15,15 @@ description, or delete the file, before merging.
 - [ ] On the deployed dev site, run `/push-test` from an installed iOS app and
       from a desktop browser.
 
+## Before going public
+
+Push is live but low-key: the bell isn't in the nav. Signed-in users reach
+notifications through the Clerk account menu → Settings (`/settings`), which
+links to `/push-test`. Guests have no way in.
+
+- [ ] Put `<NotificationToggle v-if="userName" />` back in the `App.vue` nav,
+      or give guests another way to reach `/settings`.
+
 ## Needs manual testing
 
 - [ ] Subscription re-sync (`usePushSubscriptionSync`). Confirm that:

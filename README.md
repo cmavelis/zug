@@ -64,20 +64,23 @@ VAPID_PRIVATE_KEY=...
 VAPID_SUBJECT=mailto:you@example.com   # optional; defaults to HOST_URL if https
 ```
 
-Without these, push is disabled and the bell icon reports it as unavailable.
-Users turn notifications on with the bell icon in the nav. On iOS this only
-works after adding the app to the home screen.
+Without these, push is disabled.
+
+Push is in preview: the bell toggle (`NotificationToggle.vue`) isn't in the
+nav yet. Signed-in users turn notifications on under **Settings** in the Clerk
+account menu (`/settings`). On iOS this only works after adding the app to the
+home screen.
 
 #### Testing push
 
-`/push-test` (linked from **About**) shows push support, permission,
+`/push-test` (linked from **Settings**) shows push support, permission,
 service worker and server key status, and has buttons to create a guest,
 enable notifications and send a test push to your own devices. It works on
 desktop browsers against `localhost:8000` (`npm run build && npm run server:dev`).
 
 iOS (16.4+) needs an HTTPS deployment and the app added to the home screen
 (**Share → Add to Home Screen**) before push is available; open `/push-test`
-from the installed app via **About**.
+from the installed app via the account menu → **Settings**.
 
 ### Run in prod
 

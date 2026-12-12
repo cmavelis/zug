@@ -6,7 +6,6 @@ import { BOARD_PIXEL_SIZE } from '@/constants';
 import Logo from '@/assets/logo.svg';
 import { useClerkUser } from '@/composables/useClerkUser';
 import { useUser } from '@/composables/useUser';
-import NotificationToggle from '@/components/NotificationToggle.vue';
 import { usePushSubscriptionSync } from '@/composables/usePushNotifications';
 
 const squareSize = BOARD_PIXEL_SIZE + 'px';
@@ -28,14 +27,19 @@ usePushSubscriptionSync();
         <RouterLink to="/how-to-play">How To Play</RouterLink>
         <RouterLink to="/about">About</RouterLink>
         <span v-if="userName">{{ userName }}</span>
-        <NotificationToggle v-if="userName" />
 
         <div>
           <SignedOut>
             <SignInButton />
           </SignedOut>
           <SignedIn>
-            <UserButton />
+            <UserButton>
+              <UserButton.MenuItems>
+                <UserButton.Link label="Settings" href="/settings">
+                  <template #labelIcon><i class="pi pi-cog" /></template>
+                </UserButton.Link>
+              </UserButton.MenuItems>
+            </UserButton>
           </SignedIn>
         </div>
       </nav>
