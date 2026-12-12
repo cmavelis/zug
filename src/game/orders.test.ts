@@ -1,12 +1,22 @@
-import { test, expect } from 'vitest';
+import { test, expect, describe } from 'vitest';
 import {
   arrangeOrderPairs,
   canPushWithConfig,
   createOrderArrayCompareFn,
   orderResolver,
 } from '@/game/orders';
-import { makeTestGame, makeTestOrder, makeTestPiece } from '@/game/test-utils';
+import {
+  makeTestGame,
+  makeTestOrder,
+  makeTestPiece,
+  resolveFromNotation,
+} from '@/game/test-utils';
 import { type PushRestrictionsConfig } from '@/game/zugzwang/config';
+import {
+  crossingPushDiagonalCases,
+  crossingPushStraightCases,
+  opposedPushCases,
+} from '@/game/edge-cases';
 
 const piecePriority3 = makeTestPiece({ id: 0, priority: 3 });
 const piecePriority1 = makeTestPiece({ id: 1, priority: 1 });
@@ -513,4 +523,138 @@ test('diagonal move blocked when the occupant moved diagonally in an EARLIER ste
     x: 2,
     y: 3,
   });
+});
+
+describe('push-straight', () => {
+  test.each([
+    {
+      name: 'can push one',
+      board: `
+      |--|--|--|--|
+      |--|--|--|--|
+      |a1|a2|--|--|
+      |--|--|--|--|
+    `,
+      orders: 'a1pE',
+      expected: `
+      |--|--|--|--|
+      |--|--|--|--|
+      |a1|--|a2|--|
+      |--|--|--|--|
+    `,
+    },
+    {
+      name: 'can push two in a row',
+      board: `
+      |--|--|--|--|
+      |--|--|--|--|
+      |a1|a2|b2|--|
+      |--|--|--|--|
+    `,
+      orders: 'a1pE',
+      expected: `
+      |--|--|--|--|
+      |--|--|--|--|
+      |a1|--|a2|b2|
+      |--|--|--|--|
+    `,
+    },
+    {
+      name: 'can push three in a row',
+      board: `
+      |--|--|--|--|
+      |--|--|--|--|
+      |a1|a2|b2|b3|
+      |--|--|--|--|
+    `,
+      orders: 'a1pE',
+      expected: `
+      |--|--|--|--|
+      |--|--|--|--|
+      |a1|--|a2|b2|
+      |--|--|--|--|
+    `,
+    },
+  ])('$name', ({ board, orders, expected }) => {
+    expect(resolveFromNotation(board, orders)).toEqualBoard(expected);
+  });
+});
+
+describe('push-diagonal', () => {
+  test.each([
+    {
+      name: 'can push one',
+      board: `
+      |--|--|--|--|
+      |--|a2|--|--|
+      |a1|--|--|--|
+      |--|--|--|--|
+    `,
+      orders: 'a1pNE',
+      expected: `
+      |--|--|a2|--|
+      |--|--|--|--|
+      |a1|--|--|--|
+      |--|--|--|--|
+    `,
+    },
+    {
+      name: 'can push two in a row',
+      board: `
+      |a1|--|--|--|
+      |--|a2|--|--|
+      |--|--|b2|--|
+      |--|--|--|--|
+    `,
+      orders: 'a1pSE',
+      expected: `
+      |a1|--|--|--|
+      |--|--|--|--|
+      |--|--|a2|--|
+      |--|--|--|b2|
+    `,
+    },
+    {
+      name: 'can push three in a row',
+      board: `
+      |a1|--|--|--|
+      |--|a2|--|--|
+      |--|--|b2|--|
+      |--|--|--|b3|
+    `,
+      orders: 'a1pSE',
+      expected: `
+      |a1|--|--|--|
+      |--|--|--|--|
+      |--|--|a2|--|
+      |--|--|--|b2|
+    `,
+    },
+  ])('$name', ({ board, orders, expected }) => {
+    expect(resolveFromNotation(board, orders)).toEqualBoard(expected);
+  });
+});
+
+describe('tied non-orthogonal push-straight', () => {
+  test.each(opposedPushCases)('$name', ({ board, orders, expected }) => {
+    expect(resolveFromNotation(board, orders)).toEqualBoard(expected);
+  });
+});
+
+describe('tied orthogonal push-straight', () => {
+  test.each(crossingPushStraightCases)(
+    '$name',
+    ({ board, orders, expected }) => {
+      expect(resolveFromNotation(board, orders)).toEqualBoard(expected);
+    },
+  );
+});
+
+describe('tied orthogonal push-diagonal', () => {
+  test.each(crossingPushDiagonalCases)(
+    '$name',
+    ({ board, orders, expected }) => {
+      expect(resolveFromNotation(board, orders)).toEqualBoard(expected);
+    },
+  );
 });

@@ -1,5 +1,10 @@
-import { zb, validateNotation } from './boardNotation';
+import {
+  zb,
+  validateNotation,
+  getNotationFromGameState,
+} from './boardNotation';
 import { test, expect } from 'vitest';
+import { makeTestGame, makeTestPiece } from '@/game/test-utils';
 
 const validString = zb`
 |a4|a2|a1|a3|
@@ -37,10 +42,23 @@ const invalidCases = {
 test('should validate', () => {
   expect(validateNotation(validString)).toBe(true);
 });
-console.log(Object.entries(invalidCases));
+
 test.each(Object.entries(invalidCases))(
   'should invalidate %s',
   (_, stringCase: string) => {
     expect(validateNotation(stringCase)).toBe(false);
   },
 );
+
+test('should get notation from gameState', () => {
+  const testPiece = makeTestPiece({
+    priority: 4,
+  });
+  const testGame = makeTestGame({ pieces: [testPiece] });
+  expect(getNotationFromGameState(testGame)).toEqual(zb`
+    |a4|--|--|--|
+    |--|--|--|--|
+    |--|--|--|--|
+    |--|--|--|--|
+  `);
+});

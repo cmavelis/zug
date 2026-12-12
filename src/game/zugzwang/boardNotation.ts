@@ -10,7 +10,8 @@
  * |b1|b3|b4|b2|
  * `
  */
-import type { PieceToCreate } from '@/game/pieces';
+import type { Piece, PieceToCreate } from '@/game/pieces';
+import type { GameState, GObject } from '@/game/Game';
 
 // Simple tagged template literal fn to remove newlines and extra spaces. Stands for "zug board"
 export const zb = (strings: TemplateStringsArray, ...values: string[]) =>
@@ -18,6 +19,13 @@ export const zb = (strings: TemplateStringsArray, ...values: string[]) =>
     .reduce((acc, str, i) => acc + str + (values[i] || ''), '')
     .replace(/\s+/g, '')
     .trim();
+
+/**
+ * Formats board notation as a multi-line grid, one row per line.
+ * Accepts flat (zb) or whitespace-formatted notation
+ */
+export const prettyBoard = (boardString: string) =>
+  '\n' + splitRows(zb`${boardString}`).join('|\n|') + '\n';
 
 const splitRows = (boardString: string) => {
   return boardString.split('||');
@@ -84,4 +92,20 @@ export const getPiecesFromNotation = (boardString: string): PieceToCreate[] => {
     }),
   );
   return pieces;
+};
+
+export const getNotationFromGameState = (G: GameState) => {
+  const { config, pieces } = G;
+  const { x, y } = config.board;
+  const cellContents = Array.from(Array(y), () => new Array(x).fill('--'));
+  pieces.forEach((piece) => {
+    const { position, owner, priority } = piece;
+    const { x: col, y: row } = position;
+    cellContents[row][col] = `${owner === 0 ? 'a' : 'b'}${priority}`;
+  });
+  return cellContents
+    .map((row: string[]) => {
+      return '|' + row.join('|') + '|';
+    })
+    .join('');
 };
