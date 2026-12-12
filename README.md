@@ -49,39 +49,8 @@ npm run test:e2e
 
 ### Push notifications (PWA)
 
-The app is installable as a PWA and can send web push notifications for
-"your turn", "match finished", and pokes (alongside the existing Discord DMs).
-
-Generate a VAPID key pair once and add it to the server env:
-
-```sh
-npx web-push generate-vapid-keys
-```
-
-```sh
-VAPID_PUBLIC_KEY=...
-VAPID_PRIVATE_KEY=...
-VAPID_SUBJECT=mailto:you@example.com   # optional; defaults to HOST_URL if https
-```
-
-Without these, push is disabled.
-
-Push is in preview: the bell toggle (`NotificationToggle.vue`) isn't in the
-nav yet. Users turn notifications on at `/settings`, reached from
-**Notification settings** in the Clerk account menu (signed in) or the bell
-next to **Sign in** (guests). On iOS this only works after adding the app to
-the home screen.
-
-#### Testing push
-
-`/push-test` (linked from `/settings`) shows push support, permission,
-service worker and server key status, and has buttons to create a guest,
-enable notifications and send a test push to your own devices. It works on
-desktop browsers against `localhost:8000` (`npm run build && npm run server:dev`).
-
-iOS (16.4+) needs an HTTPS deployment and the app added to the home screen
-(**Share → Add to Home Screen**) before push is available; open `/push-test`
-from the installed app via **Notification settings**.
+See [docs/pwa.md](docs/pwa.md) for setup and testing, and
+[docs/pwa-todo.md](docs/pwa-todo.md) for remaining work.
 
 ### Run in prod
 

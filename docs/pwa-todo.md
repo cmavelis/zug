@@ -1,8 +1,7 @@
 # PWA / push notifications: remaining work
 
-Status as of 2026-11-28 (branch `pwa-push-notifications`, rebased onto `dev`).
-Install, subscribe and test push all work locally. Move this list into the PR
-description, or delete the file, before merging.
+Status as of 2026-12-12 (branch `pwa-push-notifications`). Install, subscribe
+and test push all work locally. Setup and testing are in [pwa.md](pwa.md).
 
 ## Before deploying
 
@@ -17,13 +16,13 @@ description, or delete the file, before merging.
 
 ## Before going public
 
-Push is live but low-key: the on/off toggle isn't in the nav. Notifications live on
-`/settings`, which links to `/push-test`. Signed-in users reach it from the
-Clerk account menu; guests from the bell next to Sign in. Visitors who are
-neither don't see a way in.
+Push is live but low-key: there's no on/off toggle in the nav, only the
+**App notifications** section on `/settings` (see
+[pwa.md](pwa.md#where-users-turn-it-on)).
 
-- [ ] Decide whether to put `<NotificationToggle v-if="userName" />` back in
-      the `App.vue` nav as well.
+- [ ] Decide whether to add an on/off toggle to the nav. If so, share the
+      logic with `SettingsView.vue` rather than copying it (the old
+      `NotificationToggle.vue` was deleted for duplicating it).
 
 ## Needs manual testing
 
