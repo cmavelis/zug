@@ -39,6 +39,7 @@ import { useClerkUser } from '@/composables/useClerkUser';
 import { useUser } from '@/composables/useUser';
 import { useMatchHistory } from '@/composables/useMatchHistory';
 import { useMatchCredentials } from '@/composables/useMatchCredentials';
+import { useMatchVisibility } from '@/composables/useMatchVisibility';
 
 const { clerkUsername } = useClerkUser();
 const { userName } = useUser();
@@ -141,6 +142,7 @@ const { assignPlayer, credentialStatus } = useMatchCredentials({
   matchClient: matchClientOne,
   playerID,
 });
+useMatchVisibility(matchID, playerID);
 
 watch([gameStateLoaded, userName], () => {
   if (!gameStateLoaded.value) {

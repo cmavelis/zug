@@ -18,6 +18,7 @@ import { JwtPayload } from 'jsonwebtoken';
 import { messageDiscordUser } from './discordBot';
 import { generateGuestUsername } from './guestUser';
 import { getPlayersEnteringPlanning } from './notifications';
+import { forgetMatch, isSeatVisible, reportVisibility } from './presence';
 import {
   getVapidPublicKey,
   isSubscriptionJSON,
@@ -115,6 +116,7 @@ Match.beforeUpsert(async (created) => {
 
     // Check if game just ended
     if (!oldGameover && newGameover) {
+      forgetMatch(id);
       // Game has ended, notify all players
       for (const p of [0, 1]) {
         const player = oldMatch.players[p];
@@ -145,7 +147,9 @@ Match.beforeUpsert(async (created) => {
       newActivePlayers,
     )) {
       const player = oldMatch.players[p];
-      if (!player.isConnected) {
+      // a background tab stays connected, so also check the page is visible
+      const isWatching = player.isConnected && isSeatVisible(id, p);
+      if (!isWatching) {
         const otherPlayer = oldMatch.players[p === 0 ? 1 : 0];
         const url = makeMatchURL({ matchID: created.id });
         notifyPlayer(
@@ -162,7 +166,9 @@ Match.beforeUpsert(async (created) => {
           'turn change',
         );
       } else {
-        console.debug(`player ${player.name} is connected, not notifying`);
+        console.debug(
+          `player ${player.name} is watching the match, not notifying`,
+        );
       }
     }
   } catch (err) {
@@ -529,6 +535,31 @@ server.router.post('/games/:name/:id/credentials', async (ctx) => {
     playerID,
     playerCredentials: encodeToken({ credential: player.credentials }),
   };
+});
+
+// Match pages report whether they're visible, so turn notifications can skip
+// players who are looking at the match but still reach background tabs.
+server.router.post('/games/:name/:id/visibility', koaBody(), async (ctx) => {
+  const matchID = ctx.params.id;
+  const { playerID, credentials, tabID, visible } = ctx.request.body ?? {};
+  const seat = Number(playerID);
+  if (
+    ![0, 1].includes(seat) ||
+    typeof credentials !== 'string' ||
+    typeof tabID !== 'string' ||
+    typeof visible !== 'boolean'
+  ) {
+    ctx.throw(400, 'playerID, credentials, tabID and visible are required');
+  }
+
+  const { metadata } = await db.fetch(matchID, { metadata: true });
+  const player = metadata?.players[seat];
+  if (!player || !(await authenticateCredentials(credentials, player))) {
+    ctx.throw(403, 'Invalid credentials for this seat');
+  }
+
+  reportVisibility(matchID, seat, tabID, visible);
+  ctx.status = 204;
 });
 
 server.router.post('/games/:name/:id/poke', koaBody(), async (ctx) => {
