@@ -1,7 +1,10 @@
 <script setup lang="ts">
+import { computed, ref } from 'vue';
 import { RouterLink, RouterView, useRouter } from 'vue-router';
-import { SignedIn, SignedOut, SignInButton, UserButton } from '@clerk/vue';
+import { SignedIn, SignedOut, UserButton, useClerk } from '@clerk/vue';
 import Toast from 'primevue/toast';
+import Menu from 'primevue/menu';
+import type { MenuItem } from 'primevue/menuitem';
 import { BOARD_PIXEL_SIZE } from '@/constants';
 import Logo from '@/assets/logo.svg';
 import { useClerkUser } from '@/composables/useClerkUser';
@@ -17,6 +20,24 @@ useClerkUser();
 const { userName, userType } = useUser();
 usePushSubscriptionSync();
 const router = useRouter();
+const clerk = useClerk();
+
+const accountMenu = ref<InstanceType<typeof Menu>>();
+const accountMenuItems = computed<MenuItem[]>(() => [
+  {
+    label: 'Sign in',
+    icon: 'pi pi-sign-in',
+    command: () => clerk.value?.openSignIn(),
+  },
+  {
+    label: 'Notification settings',
+    icon: 'pi pi-bell',
+    // push subscriptions need an identity, so only guests can use settings
+    visible: userType.value === 'guest',
+    command: () => router.push('/settings'),
+  },
+]);
+const toggleAccountMenu = (event: Event) => accountMenu.value?.toggle(event);
 </script>
 
 <template>
@@ -31,17 +52,21 @@ const router = useRouter();
 
         <div>
           <SignedOut>
-            <span class="signed-out-actions">
-              <SignInButton />
-              <button
-                v-if="userType === 'guest'"
-                v-tooltip.bottom="'Notification settings'"
-                aria-label="Notification settings"
-                @click="router.push('/settings')"
-              >
-                <i class="pi pi-bell" />
-              </button>
-            </span>
+            <button
+              class="account-button"
+              aria-label="Account"
+              aria-haspopup="true"
+              aria-controls="account-menu"
+              @click="toggleAccountMenu"
+            >
+              <i class="pi pi-user" />
+            </button>
+            <Menu
+              id="account-menu"
+              ref="accountMenu"
+              :model="accountMenuItems"
+              :popup="true"
+            />
           </SignedOut>
           <SignedIn>
             <UserButton>
@@ -114,9 +139,15 @@ nav > *:first-child {
   border: 0;
 }
 
-.signed-out-actions {
+.account-button {
   display: inline-flex;
-  gap: 4px;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 50%;
+  cursor: pointer;
 }
 
 a {
