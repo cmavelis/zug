@@ -47,11 +47,6 @@ Headless mode (starts dev server automatically):
 npm run test:e2e
 ```
 
-### Push notifications (PWA)
-
-See [docs/pwa.md](docs/pwa.md) for setup and testing, and
-[docs/pwa-todo.md](docs/pwa-todo.md) for remaining work.
-
 ### Run in prod
 
 ```sh
