@@ -1,5 +1,5 @@
-import { PostgresStore } from 'bgio-postgres';
 import { DataTypes, Sequelize } from 'sequelize';
+import { ObservablePostgresStore } from './observableStore';
 
 const DATABASE_URL: string =
   process.env.DATABASE_PRIVATE_URL || process.env.DATABASE_URL;
@@ -8,7 +8,7 @@ export const sequelize = new Sequelize(DATABASE_URL, {
   dialect: 'postgres',
   logging: false,
 });
-export const db = new PostgresStore(DATABASE_URL, {
+export const db = new ObservablePostgresStore(DATABASE_URL, {
   dialect: 'postgres',
   logging: false,
 });

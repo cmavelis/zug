@@ -107,77 +107,72 @@ const notifyPlayer = async (
 };
 
 // notify players when it's their turn or when match ends
-Match.beforeUpsert(async (created) => {
-  try {
-    const { id } = created;
-    const oldMatch = await Match.findByPk(id);
-    const oldGameover = oldMatch?.state?.ctx.gameover;
-    const newGameover = created?.state?.ctx.gameover;
+db.onStateChange(({ matchID: id, prevState, state, players }) => {
+  if (!players) return;
+  const oldGameover = prevState?.ctx.gameover;
+  const newGameover = state.ctx.gameover;
 
-    // Check if game just ended
-    if (!oldGameover && newGameover) {
-      forgetMatch(id);
-      // Game has ended, notify all players
-      for (const p of [0, 1]) {
-        const player = oldMatch.players[p];
-        const otherPlayer = oldMatch.players[p === 0 ? 1 : 0];
-        const url = makeMatchURL({ matchID: created.id });
-        notifyPlayer(
-          player.name,
-          {
-            discordMessage: `Your match with ${otherPlayer.name} has finished. See how it ended: ${url}`,
-            push: {
-              title: 'Match finished',
-              body: `Your match with ${otherPlayer.name} has finished. See how it ended!`,
-              url,
-              tag: `match-${created.id}`,
-            },
+  // Check if game just ended
+  if (!oldGameover && newGameover) {
+    forgetMatch(id);
+    // Game has ended, notify all players
+    for (const p of [0, 1]) {
+      const player = players[p];
+      const otherPlayer = players[p === 0 ? 1 : 0];
+      const url = makeMatchURL({ matchID: id });
+      notifyPlayer(
+        player.name,
+        {
+          discordMessage: `Your match with ${otherPlayer.name} has finished. See how it ended: ${url}`,
+          push: {
+            title: 'Match finished',
+            body: `Your match with ${otherPlayer.name} has finished. See how it ended!`,
+            url,
+            tag: `match-${id}`,
           },
-          'match end',
-        );
-      }
-      return; // Don't check for turn changes when game has ended
-    }
-
-    const oldActivePlayers = oldMatch?.state?.ctx.activePlayers;
-    const newActivePlayers = created?.state?.ctx.activePlayers;
-
-    for (const p of getPlayersEnteringPlanning(
-      oldActivePlayers,
-      newActivePlayers,
-    )) {
-      const player = oldMatch.players[p];
-      // a background tab stays connected, so also check the page is visible
-      const isWatching = player.isConnected && isSeatVisible(id, p);
-      console.debug(
-        `turn change: ${player.name} connected=${
-          player.isConnected
-        } visible=${isSeatVisible(id, p)}`,
+        },
+        'match end',
       );
-      if (!isWatching) {
-        const otherPlayer = oldMatch.players[p === 0 ? 1 : 0];
-        const url = makeMatchURL({ matchID: created.id });
-        notifyPlayer(
-          player.name,
-          {
-            discordMessage: `It's your turn against ${otherPlayer.name}: \n ${url}`,
-            push: {
-              title: 'Your turn',
-              body: `It's your turn against ${otherPlayer.name}`,
-              url,
-              tag: `match-${created.id}`,
-            },
-          },
-          'turn change',
-        );
-      } else {
-        console.debug(
-          `player ${player.name} is watching the match, not notifying`,
-        );
-      }
     }
-  } catch (err) {
-    console.error(err);
+    return; // Don't check for turn changes when game has ended
+  }
+
+  const oldActivePlayers = prevState?.ctx.activePlayers;
+  const newActivePlayers = state.ctx.activePlayers;
+
+  for (const p of getPlayersEnteringPlanning(
+    oldActivePlayers,
+    newActivePlayers,
+  )) {
+    const player = players[p];
+    // a background tab stays connected, so also check the page is visible
+    const isWatching = player.isConnected && isSeatVisible(id, p);
+    console.debug(
+      `turn change: ${player.name} connected=${
+        player.isConnected
+      } visible=${isSeatVisible(id, p)}`,
+    );
+    if (!isWatching) {
+      const otherPlayer = players[p === 0 ? 1 : 0];
+      const url = makeMatchURL({ matchID: id });
+      notifyPlayer(
+        player.name,
+        {
+          discordMessage: `It's your turn against ${otherPlayer.name}: \n ${url}`,
+          push: {
+            title: 'Your turn',
+            body: `It's your turn against ${otherPlayer.name}`,
+            url,
+            tag: `match-${id}`,
+          },
+        },
+        'turn change',
+      );
+    } else {
+      console.debug(
+        `player ${player.name} is watching the match, not notifying`,
+      );
+    }
   }
 });
 
