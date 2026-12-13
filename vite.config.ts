@@ -61,7 +61,8 @@ export default defineConfig((config) => {
       },
     },
     build: {
-      sourcemap: config.mode === 'development' ? 'inline' : false,
+      // external (not inline) so the dev bundle stays under the SW precache size limit
+      sourcemap: config.mode === 'development',
       rollupOptions: {
         external: ['react'],
       },
