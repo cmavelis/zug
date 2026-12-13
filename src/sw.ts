@@ -44,6 +44,9 @@ self.addEventListener('push', (event) => {
     self.registration.showNotification(payload.title, {
       body: payload.body,
       tag: payload.tag,
+      // a new turn replaces the last one's notification; alert again rather
+      // than swapping it in silently (renotify without a tag throws)
+      renotify: Boolean(payload.tag),
       icon: '/android-chrome-192x192.png',
       // Android draws the badge from its alpha channel only: white on transparent
       badge: '/badge-96x96.png',

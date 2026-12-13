@@ -62,11 +62,21 @@ export const useMatchVisibility = (
     report(isWatching());
   };
 
+  // Reloading or closing the page doesn't fire visibilitychange, so without
+  // this the server keeps this tab's last "watching" report indefinitely.
+  const onPageHide = () => report(false);
+  // restored from the back/forward cache after a pagehide
+  const onPageShow = (event: PageTransitionEvent) => {
+    if (event.persisted) report(isWatching(), true);
+  };
+
   // the seat (or its credentials) changed, so the server needs a fresh report
   watch(playerID, () => report(isWatching(), true), { immediate: true });
 
   onMounted(() => {
     document.addEventListener('visibilitychange', onVisibilityChange);
+    window.addEventListener('pagehide', onPageHide);
+    window.addEventListener('pageshow', onPageShow);
     for (const type of ACTIVITY_EVENTS) {
       window.addEventListener(type, onActivity, { passive: true });
     }
@@ -75,6 +85,8 @@ export const useMatchVisibility = (
 
   onUnmounted(() => {
     document.removeEventListener('visibilitychange', onVisibilityChange);
+    window.removeEventListener('pagehide', onPageHide);
+    window.removeEventListener('pageshow', onPageShow);
     for (const type of ACTIVITY_EVENTS) {
       window.removeEventListener(type, onActivity);
     }

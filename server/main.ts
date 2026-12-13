@@ -78,11 +78,11 @@ const notifyPlayer = async (
     }
 
     const pushCount = await sendPushToUser(user.id, notification.push);
-    if (pushCount) {
-      console.debug(
-        `${logContext} push sent to ${user.name} on ${pushCount} device(s)`,
-      );
-    }
+    console.debug(
+      pushCount
+        ? `${logContext} push sent to ${user.name} on ${pushCount} device(s)`
+        : `${logContext} push skipped: ${user.name} has no working subscriptions`,
+    );
 
     const discordId = user.clerkId && (await getDiscordFromClerk(user.clerkId));
     if (!discordId) {
@@ -149,6 +149,11 @@ Match.beforeUpsert(async (created) => {
       const player = oldMatch.players[p];
       // a background tab stays connected, so also check the page is visible
       const isWatching = player.isConnected && isSeatVisible(id, p);
+      console.debug(
+        `turn change: ${player.name} connected=${
+          player.isConnected
+        } visible=${isSeatVisible(id, p)}`,
+      );
       if (!isWatching) {
         const otherPlayer = oldMatch.players[p === 0 ? 1 : 0];
         const url = makeMatchURL({ matchID: created.id });
@@ -559,6 +564,11 @@ server.router.post('/games/:name/:id/visibility', koaBody(), async (ctx) => {
   }
 
   reportVisibility(matchID, seat, tabID, visible);
+  console.debug(
+    `visibility: match ${matchID} seat ${seat} tab ${tabID} ${
+      visible ? 'watching' : 'not watching'
+    }`,
+  );
   ctx.status = 204;
 });
 

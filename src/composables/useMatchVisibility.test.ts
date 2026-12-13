@@ -100,6 +100,21 @@ describe('useMatchVisibility', () => {
     expect(reports()).toEqual([true]);
   });
 
+  test('reports not watching when the page is reloaded or closed', () => {
+    mountWithSeat();
+    window.dispatchEvent(new Event('pagehide'));
+    expect(reports()).toEqual([true, false]);
+  });
+
+  test('reports again when restored from the back/forward cache', () => {
+    mountWithSeat();
+    window.dispatchEvent(new Event('pagehide'));
+    window.dispatchEvent(
+      new PageTransitionEvent('pageshow', { persisted: true }),
+    );
+    expect(reports()).toEqual([true, false, true]);
+  });
+
   test('reports not watching when leaving the match page', () => {
     const wrapper = mountWithSeat();
     wrapper.unmount();
