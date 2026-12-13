@@ -1,9 +1,17 @@
-import { ref, watch, onMounted } from 'vue';
+import { ref, watch } from 'vue';
 import { useClerk } from '@clerk/vue';
 
 const clerkUsername = ref('');
 // this composable runs in many components, but only needs one listener
 let subscribedClerk: unknown = null;
+
+// session is undefined while Clerk loads and null once signed out
+const setUsername = (
+  session: { user: { username: string | null } } | null | undefined,
+) => {
+  if (session === undefined) return;
+  clerkUsername.value = session?.user.username ?? '';
+};
 
 export function useClerkUser() {
   const clerk = useClerk();
@@ -13,16 +21,8 @@ export function useClerkUser() {
     (newClerk) => {
       if (!newClerk || newClerk === subscribedClerk) return;
       subscribedClerk = newClerk;
-      newClerk.addListener(({ session }) => {
-        const username = session?.user.username;
-        if (username) {
-          clerkUsername.value = username;
-        }
-      });
-      const username = newClerk.session?.user.username;
-      if (username) {
-        clerkUsername.value = username;
-      }
+      newClerk.addListener(({ session }) => setUsername(session));
+      setUsername(newClerk.session);
     },
     { immediate: true },
   );
