@@ -45,7 +45,8 @@ self.addEventListener('push', (event) => {
       body: payload.body,
       tag: payload.tag,
       icon: '/android-chrome-192x192.png',
-      badge: '/favicon-32x32.png',
+      // Android draws the badge from its alpha channel only: white on transparent
+      badge: '/badge-96x96.png',
       data: { url: payload.url ?? '/' },
     }),
   );

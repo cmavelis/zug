@@ -91,6 +91,9 @@ export const sendPushToUser = async (
       try {
         await sendNotification({ endpoint, keys: { p256dh, auth } }, body, {
           TTL: 60 * 60 * 24,
+          // turn alerts are time-sensitive: without this, Android holds them
+          // until the phone next wakes from Doze
+          urgency: 'high',
         });
         return true;
       } catch (error) {

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, onMounted, onUnmounted } from 'vue';
 import { SignInButton, useAuth } from '@clerk/vue';
 import { usePushNotifications } from '@/composables/usePushNotifications';
 import { useToast } from '@/composables/useToast';
@@ -14,7 +14,12 @@ const { isLoaded } = useAuth();
 
 const {
   isSupported,
+  isIos,
+  isAndroid,
+  isBrave,
+  isStandalone,
   needsInstall,
+  refreshState,
   permission,
   isSubscribed,
   isBusy,
@@ -23,12 +28,25 @@ const {
 } = usePushNotifications();
 const toast = useToast(5000);
 
+const unblockSteps = isIos
+  ? 'open Settings → Notifications → zug'
+  : isAndroid && isStandalone
+  ? 'long-press the zug icon → App info → Notifications'
+  : isAndroid
+  ? 'tap the icon left of the address bar → Permissions → Notifications'
+  : 'click the icon left of the address bar and allow notifications for this site';
+
+// in-app browsers (Instagram, Facebook, etc.) don't support push
+const unsupportedMessage = `This browser doesn't support notifications. If you opened this link inside another app, open it in ${
+  isAndroid ? 'Chrome' : 'your regular browser'
+} instead.`;
+
 const status = computed(() => {
   if (needsInstall.value)
     return 'On iOS, notifications only work from the installed app. Tap Share → Add to Home Screen, then open zug from there.';
-  if (!isSupported) return "This browser doesn't support notifications.";
+  if (!isSupported) return unsupportedMessage;
   if (permission.value === 'denied')
-    return 'Notifications are blocked in your browser settings.';
+    return `Notifications are blocked. To allow them, ${unblockSteps}, then come back here.`;
   return isSubscribed.value
     ? 'On for this device.'
     : "Get notified on this device when it's your turn.";
@@ -37,6 +55,16 @@ const status = computed(() => {
 const canToggle = computed(
   () => isSupported && !needsInstall.value && permission.value !== 'denied',
 );
+
+const braveTip =
+  'Brave turns push notifications off by default. Turn on "Use Google services for push messaging" in Brave\'s privacy settings, or use another browser.';
+
+// pick up permission changes made in system or browser settings
+const onVisible = () => {
+  if (document.visibilityState === 'visible') refreshState();
+};
+onMounted(() => document.addEventListener('visibilitychange', onVisible));
+onUnmounted(() => document.removeEventListener('visibilitychange', onVisible));
 
 const toggle = async () => {
   try {
@@ -52,10 +80,12 @@ const toggle = async () => {
       });
     }
   } catch (error) {
+    // pushManager.subscribe rejects with AbortError when Brave's push is off
+    const braveBlocked = isBrave && (error as Error).name === 'AbortError';
     toast.add({
       severity: 'error',
       summary: 'Could not change notifications',
-      detail: (error as Error).message,
+      detail: braveBlocked ? braveTip : (error as Error).message,
     });
   }
 };
@@ -81,10 +111,26 @@ const toggle = async () => {
         <i class="pi pi-bell" />
         {{ isSubscribed ? 'Turn off' : 'Turn on' }}
       </button>
-      <p class="help">
-        Not getting notifications?
-        <RouterLink to="/push-test">Run the notification test</RouterLink>
+      <p v-if="canToggle && isBrave && !isSubscribed" class="tip">
+        {{ braveTip }}
       </p>
+      <p v-if="canToggle && isAndroid && !isStandalone" class="tip">
+        Tip: install zug from Chrome's ⋮ menu → Add to Home screen, so
+        notifications come from zug rather than Chrome.
+      </p>
+      <div class="help">
+        <p>Not getting notifications?</p>
+        <ul>
+          <li v-if="isAndroid">
+            Check that notifications are on for
+            {{ isStandalone ? 'zug' : 'Chrome' }} in Android Settings → Apps,
+            and that battery saver isn't restricting it.
+          </li>
+          <li>
+            <RouterLink to="/push-test">Run the notification test</RouterLink>
+          </li>
+        </ul>
+      </div>
     </section>
   </main>
 </template>
@@ -120,8 +166,23 @@ button {
   margin-bottom: 0.75rem;
 }
 
+.tip {
+  font-size: 14px;
+  margin-bottom: 1rem;
+}
+
 .help {
   font-size: 14px;
   opacity: 0.8;
+}
+
+.help ul {
+  list-style: none;
+  margin: 0.25rem 0 0;
+  padding: 0;
+}
+
+.help li + li {
+  margin-top: 0.5rem;
 }
 </style>

@@ -12,6 +12,12 @@ const isSupported =
 const isIos =
   typeof navigator !== 'undefined' &&
   /iphone|ipad|ipod/i.test(navigator.userAgent);
+const isAndroid =
+  typeof navigator !== 'undefined' && /android/i.test(navigator.userAgent);
+// Brave turns push off by default, so subscribing fails until the user opts in
+const isBrave =
+  typeof navigator !== 'undefined' &&
+  'brave' in (navigator as Navigator & { brave?: unknown });
 const isStandalone =
   typeof window !== 'undefined' &&
   (window.matchMedia('(display-mode: standalone)').matches ||
@@ -127,6 +133,8 @@ export const usePushNotifications = () => {
   return {
     isSupported,
     isIos,
+    isAndroid,
+    isBrave,
     isStandalone,
     needsInstall,
     getAuthHeader,

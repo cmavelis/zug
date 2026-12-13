@@ -7,6 +7,8 @@ import { useUser } from '@/composables/useUser';
 const {
   isSupported,
   isIos,
+  isAndroid,
+  isBrave,
   isStandalone,
   needsInstall,
   permission,
@@ -81,6 +83,8 @@ const rows = computed(() => [
   ['User', userName.value || 'none'],
   ['Push supported', isSupported ? 'yes' : 'no'],
   ['iOS', isIos ? 'yes' : 'no'],
+  ['Android', isAndroid ? 'yes' : 'no'],
+  ['Brave', isBrave ? 'yes' : 'no'],
   ['Installed (standalone)', isStandalone ? 'yes' : 'no'],
   ['Permission', permission.value],
   ['Subscribed', isSubscribed.value ? 'yes' : 'no'],
