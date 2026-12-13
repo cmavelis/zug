@@ -6,6 +6,7 @@ import vue from '@vitejs/plugin-vue';
 import svgLoader from 'vite-svg-loader';
 import vueJsx from '@vitejs/plugin-vue-jsx';
 import mdx from '@mdx-js/rollup';
+import { VitePWA } from 'vite-plugin-pwa';
 
 // https://vitejs.dev/config/
 export default defineConfig((config) => {
@@ -20,6 +21,41 @@ export default defineConfig((config) => {
       vueJsx({
         include: [/\.[jt]sx$/, /\.mdx?$/],
       }),
+      VitePWA({
+        // custom service worker (src/sw.ts) so we can handle push events
+        strategies: 'injectManifest',
+        srcDir: 'src',
+        filename: 'sw.ts',
+        registerType: 'autoUpdate',
+        // registered from src/registerServiceWorker.ts
+        injectRegister: false,
+        injectManifest: {
+          globPatterns: ['**/*.{js,css,html,svg,png,ico,woff,woff2}'],
+          maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
+        },
+        manifest: {
+          name: 'zug',
+          short_name: 'zug',
+          description: 'Sumo meets chess',
+          start_url: '/',
+          scope: '/',
+          display: 'standalone',
+          theme_color: '#f28d67',
+          background_color: '#ffffff',
+          icons: [
+            {
+              src: '/android-chrome-192x192.png',
+              sizes: '192x192',
+              type: 'image/png',
+            },
+            {
+              src: '/android-chrome-512x512.png',
+              sizes: '512x512',
+              type: 'image/png',
+            },
+          ],
+        },
+      }),
     ],
     resolve: {
       alias: {
@@ -27,7 +63,8 @@ export default defineConfig((config) => {
       },
     },
     build: {
-      sourcemap: config.mode === 'development' ? 'inline' : false,
+      // external (not inline) so the dev bundle stays under the SW precache size limit
+      sourcemap: config.mode === 'development',
       rollupOptions: {
         external: ['react'],
       },

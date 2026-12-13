@@ -1,11 +1,15 @@
 <script setup lang="ts">
-import { RouterLink, RouterView } from 'vue-router';
-import { SignedIn, SignedOut, SignInButton, UserButton } from '@clerk/vue';
+import { computed, ref } from 'vue';
+import { RouterLink, RouterView, useRouter } from 'vue-router';
+import { SignedIn, SignedOut, UserButton, useClerk } from '@clerk/vue';
 import Toast from 'primevue/toast';
+import Menu from 'primevue/menu';
+import type { MenuItem } from 'primevue/menuitem';
 import { BOARD_PIXEL_SIZE } from '@/constants';
 import Logo from '@/assets/logo.svg';
 import { useClerkUser } from '@/composables/useClerkUser';
 import { useUser } from '@/composables/useUser';
+import { usePushSubscriptionSync } from '@/composables/usePushNotifications';
 
 const squareSize = BOARD_PIXEL_SIZE + 'px';
 const root = document.querySelector(':root');
@@ -13,7 +17,27 @@ const root = document.querySelector(':root');
 root.style.setProperty('--square-size', squareSize);
 // initialize clerk composable
 useClerkUser();
-const { userName } = useUser();
+const { userName, userType } = useUser();
+usePushSubscriptionSync();
+const router = useRouter();
+const clerk = useClerk();
+
+const accountMenu = ref<InstanceType<typeof Menu>>();
+const accountMenuItems = computed<MenuItem[]>(() => [
+  {
+    label: 'Sign in',
+    icon: 'pi pi-sign-in',
+    command: () => clerk.value?.openSignIn(),
+  },
+  {
+    label: 'Notification settings',
+    icon: 'pi pi-bell',
+    // push subscriptions need an identity, so only guests can use settings
+    visible: userType.value === 'guest',
+    command: () => router.push('/settings'),
+  },
+]);
+const toggleAccountMenu = (event: Event) => accountMenu.value?.toggle(event);
 </script>
 
 <template>
@@ -28,10 +52,30 @@ const { userName } = useUser();
 
         <div>
           <SignedOut>
-            <SignInButton />
+            <button
+              class="account-button"
+              aria-label="Account"
+              aria-haspopup="true"
+              aria-controls="account-menu"
+              @click="toggleAccountMenu"
+            >
+              <i class="pi pi-user" />
+            </button>
+            <Menu
+              id="account-menu"
+              ref="accountMenu"
+              :model="accountMenuItems"
+              :popup="true"
+            />
           </SignedOut>
           <SignedIn>
-            <UserButton />
+            <UserButton>
+              <UserButton.MenuItems>
+                <UserButton.Link label="Notification settings" href="/settings">
+                  <template #labelIcon><i class="pi pi-bell" /></template>
+                </UserButton.Link>
+              </UserButton.MenuItems>
+            </UserButton>
           </SignedIn>
         </div>
       </nav>
@@ -93,6 +137,17 @@ nav > * {
 
 nav > *:first-child {
   border: 0;
+}
+
+.account-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 50%;
+  cursor: pointer;
 }
 
 a {

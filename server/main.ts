@@ -18,6 +18,15 @@ import { JwtPayload } from 'jsonwebtoken';
 import { messageDiscordUser } from './discordBot';
 import { generateGuestUsername } from './guestUser';
 import { getPlayersEnteringPlanning } from './notifications';
+import { forgetMatch, isSeatVisible, reportVisibility } from './presence';
+import {
+  getVapidPublicKey,
+  isSubscriptionJSON,
+  removeSubscription,
+  saveSubscription,
+  sendPushToUser,
+  type PushPayload,
+} from './push';
 
 // src/game uses lodash named imports, which only work when loaded as CommonJS
 // TODO: switch to lodash-es
@@ -46,10 +55,15 @@ const getDiscordFromClerk = async (clerkUserId: string) => {
   return discordAccount && discordAccount.externalId;
 };
 
-// Helper function to send Discord notification to a player
+interface PlayerNotification {
+  discordMessage: string;
+  push: PushPayload;
+}
+
+// Send a Discord DM and/or web push notification to a player
 const notifyPlayer = async (
   playerName: string,
-  message: string,
+  notification: PlayerNotification,
   logContext: string,
 ) => {
   if (!playerName) return;
@@ -63,17 +77,24 @@ const notifyPlayer = async (
       return;
     }
 
-    const discordId = await getDiscordFromClerk(user.clerkId);
+    const pushCount = await sendPushToUser(user.id, notification.push);
+    console.debug(
+      pushCount
+        ? `${logContext} push sent to ${user.name} on ${pushCount} device(s)`
+        : `${logContext} push skipped: ${user.name} has no working subscriptions`,
+    );
+
+    const discordId = user.clerkId && (await getDiscordFromClerk(user.clerkId));
     if (!discordId) {
       console.debug(
-        `${logContext} notification skipped: user ${user.name} has no Discord account linked`,
+        `${logContext} discord skipped: user ${user.name} has no Discord account linked`,
       );
       return;
     }
 
     await messageDiscordUser({
       id: discordId,
-      message,
+      message: notification.discordMessage,
     });
 
     console.debug(`${logContext} discord message sent to ${user.name}`);
@@ -86,51 +107,72 @@ const notifyPlayer = async (
 };
 
 // notify players when it's their turn or when match ends
-Match.beforeUpsert(async (created) => {
-  try {
-    const { id } = created;
-    const oldMatch = await Match.findByPk(id);
-    const oldGameover = oldMatch?.state?.ctx.gameover;
-    const newGameover = created?.state?.ctx.gameover;
+db.onStateChange(({ matchID: id, prevState, state, players }) => {
+  if (!players) return;
+  const oldGameover = prevState?.ctx.gameover;
+  const newGameover = state.ctx.gameover;
 
-    // Check if game just ended
-    if (!oldGameover && newGameover) {
-      // Game has ended, notify all players
-      for (const p of [0, 1]) {
-        const player = oldMatch.players[p];
-        const otherPlayer = oldMatch.players[p === 0 ? 1 : 0];
-        const message = `Your match with ${
-          otherPlayer.name
-        } has finished. See how it ended: ${makeMatchURL({
-          matchID: created.id,
-        })}`;
-
-        notifyPlayer(player.name, message, 'match end');
-      }
-      return; // Don't check for turn changes when game has ended
+  // Check if game just ended
+  if (!oldGameover && newGameover) {
+    forgetMatch(id);
+    // Game has ended, notify all players
+    for (const p of [0, 1]) {
+      const player = players[p];
+      const otherPlayer = players[p === 0 ? 1 : 0];
+      const url = makeMatchURL({ matchID: id });
+      notifyPlayer(
+        player.name,
+        {
+          discordMessage: `Your match with ${otherPlayer.name} has finished. See how it ended: ${url}`,
+          push: {
+            title: 'Match finished',
+            body: `Your match with ${otherPlayer.name} has finished. See how it ended!`,
+            url,
+            tag: `match-${id}`,
+          },
+        },
+        'match end',
+      );
     }
+    return; // Don't check for turn changes when game has ended
+  }
 
-    const oldActivePlayers = oldMatch?.state?.ctx.activePlayers;
-    const newActivePlayers = created?.state?.ctx.activePlayers;
+  const oldActivePlayers = prevState?.ctx.activePlayers;
+  const newActivePlayers = state.ctx.activePlayers;
 
-    for (const p of getPlayersEnteringPlanning(
-      oldActivePlayers,
-      newActivePlayers,
-    )) {
-      const player = oldMatch.players[p];
-      if (!player.isConnected) {
-        const otherPlayer = oldMatch.players[p === 0 ? 1 : 0];
-        const message = `It's your turn against ${
-          otherPlayer.name
-        }: \n ${makeMatchURL({ matchID: created.id })}`;
-
-        notifyPlayer(player.name, message, 'turn change');
-      } else {
-        console.debug(`player ${player.name} is connected, not notifying`);
-      }
+  for (const p of getPlayersEnteringPlanning(
+    oldActivePlayers,
+    newActivePlayers,
+  )) {
+    const player = players[p];
+    // a background tab stays connected, so also check the page is visible
+    const isWatching = player.isConnected && isSeatVisible(id, p);
+    console.debug(
+      `turn change: ${player.name} connected=${
+        player.isConnected
+      } visible=${isSeatVisible(id, p)}`,
+    );
+    if (!isWatching) {
+      const otherPlayer = players[p === 0 ? 1 : 0];
+      const url = makeMatchURL({ matchID: id });
+      notifyPlayer(
+        player.name,
+        {
+          discordMessage: `It's your turn against ${otherPlayer.name}: \n ${url}`,
+          push: {
+            title: 'Your turn',
+            body: `It's your turn against ${otherPlayer.name}`,
+            url,
+            tag: `match-${id}`,
+          },
+        },
+        'turn change',
+      );
+    } else {
+      console.debug(
+        `player ${player.name} is watching the match, not notifying`,
+      );
     }
-  } catch (err) {
-    console.error(err);
   }
 });
 
@@ -304,6 +346,53 @@ server.router.post(
   },
 );
 
+server.router.get('/api/push/public-key', async (ctx) => {
+  const publicKey = getVapidPublicKey();
+  if (!publicKey) {
+    ctx.throw(503, 'Push notifications are not configured');
+  }
+  ctx.body = { publicKey };
+});
+
+server.router.post('/api/push/subscribe', koaBody(), async (ctx) => {
+  const user = await getUserFromAuthHeader(ctx.request.headers.authorization);
+  if (!user) {
+    ctx.throw(401, 'Not signed in');
+  }
+  const { subscription } = ctx.request.body ?? {};
+  if (!isSubscriptionJSON(subscription)) {
+    ctx.throw(400, 'Invalid push subscription');
+  }
+  await saveSubscription(user.id, subscription);
+  ctx.status = 201;
+  ctx.body = { ok: true };
+});
+
+// Sends a test notification to the caller's own devices (used by /push-test)
+server.router.post('/api/push/test', async (ctx) => {
+  const user = await getUserFromAuthHeader(ctx.request.headers.authorization);
+  if (!user) {
+    ctx.throw(401, 'Not signed in');
+  }
+  const sent = await sendPushToUser(user.id, {
+    title: 'zug test notification',
+    body: `Hi ${user.name}, push notifications are working!`,
+    url: '/push-test',
+    tag: 'push-test',
+  });
+  ctx.body = { sent };
+});
+
+server.router.post('/api/push/unsubscribe', koaBody(), async (ctx) => {
+  const { endpoint } = ctx.request.body ?? {};
+  if (typeof endpoint !== 'string') {
+    ctx.throw(400, 'endpoint is required');
+  }
+  // knowing the endpoint URL is proof enough that this browser owns it
+  await removeSubscription(endpoint);
+  ctx.body = { ok: true };
+});
+
 interface MatchContext extends Koa.Context {
   body: LobbyAPI.JoinedMatch;
 }
@@ -448,6 +537,36 @@ server.router.post('/games/:name/:id/credentials', async (ctx) => {
   };
 });
 
+// Match pages report whether they're visible, so turn notifications can skip
+// players who are looking at the match but still reach background tabs.
+server.router.post('/games/:name/:id/visibility', koaBody(), async (ctx) => {
+  const matchID = ctx.params.id;
+  const { playerID, credentials, tabID, visible } = ctx.request.body ?? {};
+  const seat = Number(playerID);
+  if (
+    ![0, 1].includes(seat) ||
+    typeof credentials !== 'string' ||
+    typeof tabID !== 'string' ||
+    typeof visible !== 'boolean'
+  ) {
+    ctx.throw(400, 'playerID, credentials, tabID and visible are required');
+  }
+
+  const { metadata } = await db.fetch(matchID, { metadata: true });
+  const player = metadata?.players[seat];
+  if (!player || !(await authenticateCredentials(credentials, player))) {
+    ctx.throw(403, 'Invalid credentials for this seat');
+  }
+
+  reportVisibility(matchID, seat, tabID, visible);
+  console.debug(
+    `visibility: match ${matchID} seat ${seat} tab ${tabID} ${
+      visible ? 'watching' : 'not watching'
+    }`,
+  );
+  ctx.status = 204;
+});
+
 server.router.post('/games/:name/:id/poke', koaBody(), async (ctx) => {
   const matchID = ctx.params.id;
   const playerID = ctx.request.body.playerID;
@@ -487,7 +606,14 @@ server.router.post('/games/:name/:id/poke', koaBody(), async (ctx) => {
   const nowDate = new Date();
 
   if (!lastPoke || nowDate - lastPokeDate > POKE_TIMEOUT) {
-    const discordId = await getDiscordFromClerk(user.clerkId);
+    await sendPushToUser(user.id, {
+      title: 'Your move!',
+      body: 'Your opponent is reminding you to make a move',
+      url: makeMatchURL({ matchID }),
+      tag: `match-${matchID}`,
+    });
+
+    const discordId = user.clerkId && (await getDiscordFromClerk(user.clerkId));
     if (discordId) {
       await messageDiscordUser({
         id: discordId,
