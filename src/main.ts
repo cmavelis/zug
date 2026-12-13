@@ -5,6 +5,7 @@ import Tooltip from 'primevue/tooltip';
 import App from './App.vue';
 import router from './router';
 import { clerkPlugin } from '@clerk/vue';
+import { registerServiceWorker } from './registerServiceWorker';
 
 const PUBLISHABLE_KEY = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
 
@@ -28,3 +29,5 @@ app.use(clerkPlugin, { publishableKey: PUBLISHABLE_KEY });
 app.directive('tooltip', Tooltip);
 
 app.mount('#app');
+
+registerServiceWorker();

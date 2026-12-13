@@ -26,7 +26,8 @@ export default defineConfig((config) => {
         srcDir: 'src',
         filename: 'sw.ts',
         registerType: 'autoUpdate',
-        injectRegister: 'auto',
+        // registered from src/registerServiceWorker.ts
+        injectRegister: false,
         injectManifest: {
           globPatterns: ['**/*.{js,css,html,svg,png,ico,woff,woff2}'],
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
