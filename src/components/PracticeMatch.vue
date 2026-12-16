@@ -2,6 +2,7 @@
 import { computed, toRef } from 'vue';
 import Button from 'primevue/button';
 import BoardComponent from '@/components/BoardComponent.vue';
+import ButtonStepper from '@/components/ButtonStepper.vue';
 import { useZugClient } from '@/composables/useZugClient';
 import { useMatchHistory } from '@/composables/useMatchHistory';
 import { usePracticeBot } from '@/composables/usePracticeBot';
@@ -28,10 +29,28 @@ const bot = useZugClient('1', practiceGame, matchID);
 const { thinking } = usePracticeBot(bot, toRef(props, 'level'));
 
 const { gameState } = human;
-const { boardState, isActiveTurn, replayLastTurn } = useMatchHistory({
+const {
+  boardState,
+  gameLastTurn,
+  isActiveTurn,
+  historyTurn,
+  historyTurnStep,
+  incrementHistoryStep,
+  decrementHistoryStep,
+  replayLastTurn,
+} = useMatchHistory({
   gameState,
   matchClientOne: human,
 });
+
+const hasHistory = computed(() => (gameState.G.history?.length ?? 0) > 0);
+const historyLabel = computed(() =>
+  isActiveTurn.value
+    ? 'Current turn'
+    : `Turn ${historyTurn.value}, step ${historyTurnStep.value}/${
+        gameLastTurn.value?.length ?? 1
+      }`,
+);
 
 const score = computed(() => gameState.G.score);
 const winner = computed(() => gameState.ctx.gameover?.winner);
@@ -94,6 +113,32 @@ const botDone = computed(
       :showOrders="true"
       :isActiveTurn="isActiveTurn"
     />
+
+    <div class="history-controls">
+      <span class="history-label">{{ historyLabel }}</span>
+      <div class="history-buttons">
+        <ButtonStepper
+          icon="pi pi-caret-left"
+          aria-label="Back one step"
+          :disabled="!hasHistory || (historyTurn <= 1 && historyTurnStep <= 1)"
+          @click="decrementHistoryStep()"
+        />
+        <Button
+          label="Replay last turn"
+          icon="pi pi-replay"
+          outlined
+          size="small"
+          :disabled="!hasHistory"
+          @click="replayLastTurn()"
+        />
+        <ButtonStepper
+          icon="pi pi-caret-right"
+          aria-label="Forward one step"
+          :disabled="isActiveTurn"
+          @click="incrementHistoryStep()"
+        />
+      </div>
+    </div>
   </div>
 </template>
 
@@ -138,6 +183,24 @@ const botDone = computed(
 .game-phase-text {
   min-height: 1.6rem;
   padding: 0.2rem;
+}
+
+.history-controls {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  margin-top: 0.75rem;
+}
+
+.history-buttons {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.history-label {
+  opacity: 0.7;
 }
 
 .game-over {
