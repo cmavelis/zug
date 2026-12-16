@@ -5,6 +5,7 @@ import BoardComponent from '@/components/BoardComponent.vue';
 import { useZugClient } from '@/composables/useZugClient';
 import { useMatchHistory } from '@/composables/useMatchHistory';
 import { usePracticeBot } from '@/composables/usePracticeBot';
+import { useBotMatchTracking } from '@/composables/useBotMatchTracking';
 import { SimulChess, scoreWinner, type ZugGameObject } from '@/game/Game';
 import { gameSetup } from '@/game/zugzwang/gameSetup';
 import { DEFAULT_ZUG_CONFIG } from '@/game/zugzwang/config';
@@ -34,6 +35,12 @@ const { boardState, isActiveTurn, replayLastTurn } = useMatchHistory({
 
 const score = computed(() => gameState.G.score);
 const winner = computed(() => gameState.ctx.gameover?.winner);
+useBotMatchTracking({
+  level: props.level,
+  pointsToWin: props.pointsToWin,
+  winner,
+  score,
+});
 const lastTurnSeen = computed(
   () => gameState.G.players?.[0]?.seenLatestTurn ?? true,
 );
