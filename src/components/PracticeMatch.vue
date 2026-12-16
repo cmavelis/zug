@@ -41,10 +41,10 @@ const { thinking } = usePracticeBot(bot, toRef(props, 'level'));
 const { gameState } = human;
 const {
   boardState,
-  gameLastTurn,
   isActiveTurn,
   historyTurn,
   historyTurnStep,
+  turnStepCount,
   incrementHistoryStep,
   decrementHistoryStep,
   setHistoryLastTurn,
@@ -52,16 +52,16 @@ const {
 } = useMatchHistory({
   gameState,
   matchClientOne: human,
+  showScoringAtGameOver: true,
 });
 
 const hasHistory = computed(() => (gameState.G.history?.length ?? 0) > 0);
-const historyLabel = computed(() =>
-  isActiveTurn.value
-    ? 'Current turn'
-    : `Turn ${historyTurn.value}, step ${historyTurnStep.value}/${
-        gameLastTurn.value?.length ?? 1
-      }`,
-);
+const historyLabel = computed(() => {
+  if (!isActiveTurn.value) {
+    return `Turn ${historyTurn.value}, step ${historyTurnStep.value}/${turnStepCount.value}`;
+  }
+  return gameState.ctx.gameover ? 'End of game' : 'Current turn';
+});
 
 const humanScore = computed(() => gameState.G.score?.[humanID]);
 const botScore = computed(() => gameState.G.score?.[botID]);
@@ -129,7 +129,7 @@ const botDone = computed(
       :config="gameState.G.config"
       :playerID="humanID"
       :showOrders="true"
-      :isActiveTurn="isActiveTurn"
+      :isActiveTurn="isActiveTurn && result === undefined"
     />
 
     <div class="history-controls">

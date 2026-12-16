@@ -8,6 +8,7 @@ import PrimeVue from 'primevue/config';
 import Tooltip from 'primevue/tooltip';
 
 import PracticeMatch from '@/components/PracticeMatch.vue';
+import type { Ctx } from 'boardgame.io';
 import type { GObject } from '@/game/Game';
 import { chooseTurnOrders } from '@/game/bot';
 import { stripSecrets } from '@/game/common';
@@ -39,9 +40,9 @@ afterEach(() => {
   clients.splice(0);
 });
 
-const mountPractice = (humanPlayer?: 0 | 1) => {
+const mountPractice = (humanPlayer?: 0 | 1, pointsToWin = 4) => {
   const wrapper = mount(PracticeMatch, {
-    props: { level: 'easy', pointsToWin: 4, humanPlayer },
+    props: { level: 'easy', pointsToWin, humanPlayer },
     global: {
       // unstyled: jsdom cannot parse the CSS PrimeVue injects
       plugins: [[PrimeVue, { unstyled: true }]],
@@ -52,8 +53,9 @@ const mountPractice = (humanPlayer?: 0 | 1) => {
   return wrapper;
 };
 
-const getG = (client: ZugClient) =>
-  (client.client.getState() as unknown as { G: GObject }).G;
+const getState = (client: ZugClient) =>
+  client.client.getState() as unknown as { G: GObject; ctx: Ctx };
+const getG = (client: ZugClient) => getState(client).G;
 
 /** play the human's turn, then wait for the bot's turn and resolution */
 const playTurn = async (human: ZugClient) => {
@@ -63,9 +65,12 @@ const playTurn = async (human: ZugClient) => {
     seat,
     'easy',
   );
+  const turnsPlayed = getG(human).history.length;
   orders.forEach((order) => human.client.moves.addOrder(order));
   human.client.moves.endTurn();
-  await vi.waitFor(() => expect(getG(human).history).toHaveLength(1));
+  await vi.waitFor(() =>
+    expect(getG(human).history).toHaveLength(turnsPlayed + 1),
+  );
   await flushPromises();
 };
 
@@ -81,6 +86,7 @@ const back = (w: VueWrapper) => button(w, 'Back one step');
 const forward = (w: VueWrapper) => button(w, 'Forward one step');
 const replay = (w: VueWrapper) => button(w, 'Replay last turn');
 const current = (w: VueWrapper) => button(w, 'Go to current turn');
+const pieceCount = (w: VueWrapper) => w.findAll('[data-zug-piece-id]').length;
 
 describe('PracticeMatch seats', () => {
   it('seats the human as player 2 by default', () => {
@@ -144,4 +150,34 @@ describe('PracticeMatch history controls', () => {
       expect(current(wrapper).attributes('disabled')).toBeDefined();
     },
   );
+});
+
+describe('PracticeMatch game over', () => {
+  it('ends on the scoring frame that decided the game', async () => {
+    const wrapper = mountPractice(undefined, 1);
+    const [human] = clients;
+    for (let turn = 0; turn < 60 && !getState(human).ctx.gameover; turn++) {
+      await playTurn(human);
+    }
+    const { G, ctx } = getState(human);
+    expect(ctx.gameover).toBeDefined();
+
+    const finalTurn = G.history[G.history.length - 1];
+    const scoringFrame = finalTurn[finalTurn.length - 2];
+    const lastStep = finalTurn.length - 2;
+    // the frame still has the pieces that scored; the final state does not
+    expect(scoringFrame.pieces.length).toBeGreaterThan(G.pieces.length);
+
+    await current(wrapper).trigger('click');
+    expect(label(wrapper)).toBe('End of game');
+    expect(pieceCount(wrapper)).toBe(scoringFrame.pieces.length);
+
+    // stepping skips the frame where the scoring pieces are already gone
+    await back(wrapper).trigger('click');
+    expect(label(wrapper)).toBe(
+      `Turn ${G.history.length}, step ${lastStep}/${lastStep}`,
+    );
+    await forward(wrapper).trigger('click');
+    expect(label(wrapper)).toBe('End of game');
+  });
 });
