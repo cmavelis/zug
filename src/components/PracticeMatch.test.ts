@@ -80,6 +80,7 @@ const button = (wrapper: VueWrapper, name: string) => {
 const back = (w: VueWrapper) => button(w, 'Back one step');
 const forward = (w: VueWrapper) => button(w, 'Forward one step');
 const replay = (w: VueWrapper) => button(w, 'Replay last turn');
+const current = (w: VueWrapper) => button(w, 'Go to current turn');
 
 describe('PracticeMatch seats', () => {
   it('seats the human as player 2 by default', () => {
@@ -99,6 +100,7 @@ describe('PracticeMatch history controls', () => {
     expect(back(wrapper).attributes('disabled')).toBeDefined();
     expect(forward(wrapper).attributes('disabled')).toBeDefined();
     expect(replay(wrapper).attributes('disabled')).toBeDefined();
+    expect(current(wrapper).attributes('disabled')).toBeDefined();
   });
 
   it.each([undefined, 0, 1] as const)(
@@ -129,6 +131,12 @@ describe('PracticeMatch history controls', () => {
 
       await replay(wrapper).trigger('click');
       expect(label(wrapper)).toBe(`Turn 1, step 1/${steps}`);
+
+      // jumps straight back, cutting the replay short
+      expect(current(wrapper).attributes('disabled')).toBeUndefined();
+      await current(wrapper).trigger('click');
+      expect(label(wrapper)).toBe('Current turn');
+      expect(current(wrapper).attributes('disabled')).toBeDefined();
     },
   );
 });

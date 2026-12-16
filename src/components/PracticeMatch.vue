@@ -47,6 +47,7 @@ const {
   historyTurnStep,
   incrementHistoryStep,
   decrementHistoryStep,
+  setHistoryLastTurn,
   replayLastTurn,
 } = useMatchHistory({
   gameState,
@@ -156,6 +157,12 @@ const botDone = computed(
           aria-label="Forward one step"
           :disabled="isActiveTurn"
           @click="incrementHistoryStep()"
+        />
+        <ButtonStepper
+          icon="pi pi-fast-forward"
+          aria-label="Go to current turn"
+          :disabled="isActiveTurn"
+          @click="setHistoryLastTurn()"
         />
       </div>
     </div>
