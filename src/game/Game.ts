@@ -5,7 +5,7 @@ import { type Piece } from '@/game/pieces';
 import type { Order, Orders } from '@/game/orders';
 import { orderResolver } from '@/game/orders';
 import type { Coordinates } from '@/game/common';
-import { isValidOrder } from '@/game/zugzwang/validators';
+import { isOrderTypeAvailable, isValidOrder } from '@/game/zugzwang/validators';
 import { validateTurnEnd } from '@/game/zugzwang/validators';
 import type { ZugConfig as CommonGameConfig } from '@/game/zugzwang/config';
 import { stripSecrets } from '@/game/common';
@@ -103,6 +103,11 @@ export const SimulChess: ZugGameObject = {
 
                 // validate type/direction
                 if (!isValidOrder(movedPiece.owner, order)) {
+                  return INVALID_MOVE;
+                }
+
+                // one of each move/push type per turn
+                if (!isOrderTypeAvailable(order.type, G.orders[playerNumber])) {
                   return INVALID_MOVE;
                 }
               }

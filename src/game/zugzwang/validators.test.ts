@@ -1,10 +1,16 @@
-import { test, expect } from 'vitest';
+import { describe, test, expect } from 'vitest';
 import {
   getValidSquaresForOrder,
+  isOrderTypeAvailable,
   isValidOrder,
 } from '@/game/zugzwang/validators';
 import type { Piece } from '@/game/pieces';
-import type { AttackOrder, PlaceOrder, PushStraightOrder } from '@/game/orders';
+import type {
+  AttackOrder,
+  Orders,
+  PlaceOrder,
+  PushStraightOrder,
+} from '@/game/orders';
 import { cloneDeep } from 'lodash';
 import { makeTestPiece } from '@/game/test-utils';
 
@@ -249,15 +255,52 @@ test('straight orders never target the acting piece own square', () => {
 
   // move straight: only the square ahead (player 1 down the board, player 2 up)
   expect(
-    getValidSquaresForOrder({ origin, playerID: 0, board, orderType: 'move-straight' }),
+    getValidSquaresForOrder({
+      origin,
+      playerID: 0,
+      board,
+      orderType: 'move-straight',
+    }),
   ).toEqual([{ x: 2, y: 3 }]);
   expect(
-    getValidSquaresForOrder({ origin, playerID: 1, board, orderType: 'move-straight' }),
+    getValidSquaresForOrder({
+      origin,
+      playerID: 1,
+      board,
+      orderType: 'move-straight',
+    }),
   ).toEqual([{ x: 2, y: 1 }]);
 
   for (const playerID of [0, 1]) {
     expect(
-      getValidSquaresForOrder({ origin, playerID, board, orderType: 'push-straight' }),
+      getValidSquaresForOrder({
+        origin,
+        playerID,
+        board,
+        orderType: 'push-straight',
+      }),
     ).not.toContainEqual(origin);
   }
+});
+
+describe('isOrderTypeAvailable', () => {
+  const queued = [
+    { type: 'move-straight' },
+    { type: 'place' },
+  ] as unknown as Orders;
+
+  test.each([
+    ['move-straight', false],
+    ['move-diagonal', true],
+    ['push-straight', true],
+    ['push-diagonal', true],
+    // place isn't limited to one per turn
+    ['place', true],
+  ] as const)('%s available: %s', (type, expected) => {
+    expect(isOrderTypeAvailable(type, queued)).toBe(expected);
+  });
+
+  test('everything is available with nothing queued', () => {
+    expect(isOrderTypeAvailable('move-straight', [])).toBe(true);
+  });
 });
