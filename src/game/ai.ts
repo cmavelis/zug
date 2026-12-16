@@ -14,6 +14,7 @@ import {
   type ConfigOrderType,
   canAddPlaceOrder,
   getValidSquaresForOrder,
+  isOrderTypeAvailable,
   isValidOrder,
   validateTurnEnd,
 } from '@/game/zugzwang/validators';
@@ -26,7 +27,12 @@ const PIECE_ORDER_TYPES: Exclude<ConfigOrderType, 'place'>[] = [
   'push-diagonal',
 ];
 
-const MOVES_SELF = new Set(['move-straight', 'move-diagonal', 'push-straight', 'push-diagonal']);
+const MOVES_SELF = new Set([
+  'move-straight',
+  'move-diagonal',
+  'push-straight',
+  'push-diagonal',
+]);
 
 export interface EnumerateOptions {
   /** drop orders that move the acting piece itself off the board */
@@ -145,10 +151,17 @@ export function enumerateForPlayer(
     .sort((a, b) => a.id - b.id)[0];
 
   if (nextPiece) {
-    return ordersForPiece(G, nextPiece.id, opts).map((o) => ({
-      move: 'addOrder',
-      args: [o],
-    }));
+    const available = (o: Order) => isOrderTypeAvailable(o.type, queued);
+    let options = ordersForPiece(G, nextPiece.id, opts).filter(available);
+    // with only some types left, every option may move the piece off the
+    // board; a suicidal order still beats an incomplete (unendable) turn
+    if (options.length === 0 && opts.pruneSuicide) {
+      options = ordersForPiece(G, nextPiece.id, {
+        ...opts,
+        pruneSuicide: false,
+      }).filter(available);
+    }
+    return options.map((o) => ({ move: 'addOrder', args: [o] }));
   }
 
   const expected = G.config.expectedNumberOrders?.[owner] ?? 4;

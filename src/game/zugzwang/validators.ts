@@ -41,6 +41,25 @@ interface MoveConfig {
 
 export type ConfigOrderType = Exclude<OrderTypes, 'defend'>;
 
+/** each of these order types may be used at most once per player per turn */
+export const ONE_PER_TURN_ORDER_TYPES: ReadonlySet<OrderTypes> = new Set([
+  'move-straight',
+  'move-diagonal',
+  'push-straight',
+  'push-diagonal',
+]);
+
+/** whether `type` can still be ordered, given the player's queued orders */
+export function isOrderTypeAvailable(
+  type: OrderTypes,
+  queuedOrders: Orders = [],
+): boolean {
+  return (
+    !ONE_PER_TURN_ORDER_TYPES.has(type) ||
+    !queuedOrders.some((o) => o.type === type)
+  );
+}
+
 const ORDER_CONFIG: {
   [T in ConfigOrderType]: MoveConfig;
 } = {
