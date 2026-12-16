@@ -1,4 +1,8 @@
-import { EmailQuotaError, type EmailMessage, type EmailProvider } from './types';
+import {
+  EmailQuotaError,
+  type EmailMessage,
+  type EmailProvider,
+} from './types';
 
 const RESEND_EMAILS_URL = 'https://api.resend.com/emails';
 const QUOTA_ERRORS = ['daily_quota_exceeded', 'monthly_quota_exceeded'];
@@ -15,7 +19,14 @@ export const createResendProvider = ({
   fetchImpl = fetch,
 }: ResendConfig): EmailProvider => ({
   name: 'resend',
-  async send({ to, subject, html, text, headers, idempotencyKey }: EmailMessage) {
+  async send({
+    to,
+    subject,
+    html,
+    text,
+    headers,
+    idempotencyKey,
+  }: EmailMessage) {
     const response = await fetchImpl(RESEND_EMAILS_URL, {
       method: 'POST',
       headers: {
@@ -32,9 +43,9 @@ export const createResendProvider = ({
       name?: string;
       message?: string;
     } | null;
-    const detail = `Resend ${response.status} ${error?.name ?? 'unknown_error'}: ${
-      error?.message ?? 'no message'
-    }`;
+    const detail = `Resend ${response.status} ${
+      error?.name ?? 'unknown_error'
+    }: ${error?.message ?? 'no message'}`;
     if (error?.name && QUOTA_ERRORS.includes(error.name)) {
       throw new EmailQuotaError(detail);
     }

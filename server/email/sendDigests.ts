@@ -136,7 +136,7 @@ export const startDailyDigest = ({
   const hostUrl = process.env.HOST_URL;
   if (!provider || !hostUrl) {
     console.warn(
-      'Email digest disabled: set RESEND_API_KEY, EMAIL_FROM, and HOST_URL',
+      'Email digest disabled: set RESEND_API_KEY and a public HOST_URL (or EMAIL_FROM)',
     );
     return;
   }

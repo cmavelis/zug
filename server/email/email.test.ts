@@ -1,8 +1,12 @@
 import jwt from 'jsonwebtoken';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { buildDigestEmail, getWaitingMatches, type DigestMatch } from './digest';
-import { getEmailProvider } from './index';
+import {
+  buildDigestEmail,
+  getWaitingMatches,
+  type DigestMatch,
+} from './digest';
+import { getEmailProvider, getFromAddress } from './index';
 import { createResendProvider } from './resendProvider';
 import { EmailQuotaError } from './types';
 import { createUnsubscribeToken, readUnsubscribeToken } from './unsubscribe';
@@ -29,8 +33,20 @@ describe('getWaitingMatches', () => {
 
   it.each([
     ['already submitted', ['bo'], match()],
-    ['finished', ['ana'], match({ state: { ctx: { gameover: { winner: 0 }, activePlayers: { 0: 'planning' } } } })],
-    ['no opponent yet', ['ana'], match({ players: { 0: { name: 'ana' }, 1: {} } })],
+    [
+      'finished',
+      ['ana'],
+      match({
+        state: {
+          ctx: { gameover: { winner: 0 }, activePlayers: { 0: 'planning' } },
+        },
+      }),
+    ],
+    [
+      'no opponent yet',
+      ['ana'],
+      match({ players: { 0: { name: 'ana' }, 1: {} } }),
+    ],
     ['stale', ['ana'], match({ updatedAt: '2026-11-01T14:00:00Z' })],
     ['not seated', ['cy'], match()],
   ])('excludes a match that is %s', (_label, names, candidate) => {
@@ -85,7 +101,10 @@ describe('resend provider', () => {
     });
     await provider.send(message);
 
-    const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
+    const [url, init] = fetchImpl.mock.calls[0] as unknown as [
+      string,
+      RequestInit,
+    ];
     expect(url).toBe('https://api.resend.com/emails');
     expect(init.headers).toMatchObject({
       Authorization: 'Bearer re_test',
@@ -109,7 +128,9 @@ describe('resend provider', () => {
       from: 'a@zug.test',
       fetchImpl: fetchImpl as unknown as typeof fetch,
     });
-    await expect(provider.send(message)).rejects.toBeInstanceOf(EmailQuotaError);
+    await expect(provider.send(message)).rejects.toBeInstanceOf(
+      EmailQuotaError,
+    );
   });
 });
 
@@ -119,12 +140,31 @@ describe('getEmailProvider', () => {
   });
 
   it('selects resend by default', () => {
-    const env = { RESEND_API_KEY: 're_test', EMAIL_FROM: 'a@zug.test' };
+    const env = { RESEND_API_KEY: 're_test', HOST_URL: 'https://zug.games' };
     expect(getEmailProvider(env)?.name).toBe('resend');
   });
 
   it('rejects an unknown provider', () => {
     expect(getEmailProvider({ EMAIL_PROVIDER: 'nope' })).toBeNull();
+  });
+});
+
+describe('getFromAddress', () => {
+  it.each([
+    ['https://zug.games', 'zug <notifications@zug.games>'],
+    ['https://www.zug.games/', 'zug <notifications@zug.games>'],
+    ['https://play.zug.games:8443', 'zug <notifications@play.zug.games>'],
+    ['http://localhost:5173', null],
+    ['http://127.0.0.1:8000', null],
+    ['not a url', null],
+    [undefined, null],
+  ])('builds the sender from HOST_URL %s', (HOST_URL, expected) => {
+    expect(getFromAddress({ HOST_URL })).toBe(expected);
+  });
+
+  it('prefers EMAIL_FROM', () => {
+    const env = { HOST_URL: 'https://zug.games', EMAIL_FROM: 'a@zug.test' };
+    expect(getFromAddress(env)).toBe('a@zug.test');
   });
 });
 
@@ -134,7 +174,9 @@ describe('unsubscribe tokens', () => {
   });
 
   it('round-trips a user ID', () => {
-    expect(readUnsubscribeToken(createUnsubscribeToken('user-1'))).toBe('user-1');
+    expect(readUnsubscribeToken(createUnsubscribeToken('user-1'))).toBe(
+      'user-1',
+    );
   });
 
   it('cannot be verified as an auth token', () => {
