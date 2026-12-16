@@ -38,6 +38,7 @@ const mounted: VueWrapper[] = [];
 afterEach(() => {
   mounted.splice(0).forEach((w) => w.unmount());
   clients.splice(0);
+  vi.useRealTimers();
 });
 
 const mountPractice = (humanPlayer?: 0 | 1, pointsToWin = 4) => {
@@ -153,10 +154,14 @@ describe('PracticeMatch history controls', () => {
 });
 
 describe('PracticeMatch game over', () => {
-  it('ends on the scoring frame that decided the game', async () => {
+  it('replaying the final turn ends on the scoring frame', async () => {
     const wrapper = mountPractice(undefined, 1);
     const [human] = clients;
     for (let turn = 0; turn < 60 && !getState(human).ctx.gameover; turn++) {
+      // like a player, plan each turn from the live board
+      if (label(wrapper) !== 'Current turn') {
+        await current(wrapper).trigger('click');
+      }
       await playTurn(human);
     }
     const { G, ctx } = getState(human);
@@ -168,9 +173,19 @@ describe('PracticeMatch game over', () => {
     // the frame still has the pieces that scored; the final state does not
     expect(scoringFrame.pieces.length).toBeGreaterThan(G.pieces.length);
 
-    await current(wrapper).trigger('click');
+    // the final turn waits at its first step, with replay highlighted
+    await flushPromises();
+    expect(label(wrapper)).toBe(`Turn ${G.history.length}, step 1/${lastStep}`);
+    expect(replay(wrapper).classes()).toContain('unseen');
+
+    // the replay plays through and stops on the scoring frame
+    vi.useFakeTimers();
+    await replay(wrapper).trigger('click');
+    await vi.runAllTimersAsync();
     expect(label(wrapper)).toBe('End of game');
     expect(pieceCount(wrapper)).toBe(scoringFrame.pieces.length);
+    // watching the final turn clears the highlight
+    expect(replay(wrapper).classes()).not.toContain('unseen');
 
     // stepping skips the frame where the scoring pieces are already gone
     await back(wrapper).trigger('click');

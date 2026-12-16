@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, toRef } from 'vue';
+import { computed, ref, toRef } from 'vue';
 import Button from 'primevue/button';
 import BoardComponent from '@/components/BoardComponent.vue';
 import ButtonStepper from '@/components/ButtonStepper.vue';
@@ -81,8 +81,16 @@ useBotMatchTracking({
     () => gameState.G.score && { 0: humanScore.value, 1: botScore.value },
   ),
 });
+// the game can't record a turn as seen once it's over, so track the final one
+const finalTurnWatched = ref(false);
+const replay = () => {
+  if (result.value !== undefined) finalTurnWatched.value = true;
+  replayLastTurn();
+};
 const lastTurnSeen = computed(
-  () => gameState.G.players?.[humanID]?.seenLatestTurn ?? true,
+  () =>
+    finalTurnWatched.value ||
+    (gameState.G.players?.[humanID]?.seenLatestTurn ?? true),
 );
 const botDone = computed(
   () => gameState.ctx.activePlayers?.[botID] === 'resolution',
@@ -148,7 +156,7 @@ const botDone = computed(
           :outlined="lastTurnSeen"
           :class="{ unseen: !lastTurnSeen }"
           :disabled="!hasHistory"
-          @click="replayLastTurn()"
+          @click="replay()"
         />
         <ButtonStepper
           icon="pi pi-caret-right"
