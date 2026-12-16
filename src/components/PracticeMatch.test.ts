@@ -111,6 +111,10 @@ describe('PracticeMatch history controls', () => {
       await playTurn(human);
       const steps = getG(human).history[0].length;
 
+      // replay replaces the GO! button, highlighted until the turn is watched
+      expect(wrapper.text()).not.toContain('GO!');
+      expect(replay(wrapper).classes()).toContain('unseen');
+
       // a resolved turn is shown from its first step
       expect(label(wrapper)).toBe(`Turn 1, step 1/${steps}`);
       expect(back(wrapper).attributes('disabled')).toBeDefined();
@@ -131,6 +135,7 @@ describe('PracticeMatch history controls', () => {
 
       await replay(wrapper).trigger('click');
       expect(label(wrapper)).toBe(`Turn 1, step 1/${steps}`);
+      expect(replay(wrapper).classes()).not.toContain('unseen');
 
       // jumps straight back, cutting the replay short
       expect(current(wrapper).attributes('disabled')).toBeUndefined();

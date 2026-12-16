@@ -116,9 +116,6 @@ const botDone = computed(
       <p v-if="result === 0" class="game-over">You win!</p>
       <p v-else-if="result === 1" class="game-over">The bot wins.</p>
       <p v-else-if="result === -1" class="game-over">It's a tie!</p>
-      <span v-else-if="!lastTurnSeen" class="info-message">
-        <Button @click="replayLastTurn()" label="GO!" />
-      </span>
       <p v-else-if="thinking" class="info-message">Bot is thinking...</p>
       <p v-else-if="botDone" class="info-message">
         The bot has its orders in. Your move.
@@ -147,8 +144,9 @@ const botDone = computed(
         <Button
           label="Replay last turn"
           icon="pi pi-replay"
-          outlined
           size="small"
+          :outlined="lastTurnSeen"
+          :class="{ unseen: !lastTurnSeen }"
           :disabled="!hasHistory"
           @click="replayLastTurn()"
         />
