@@ -13,6 +13,6 @@ Email is off until these are set:
 Optional:
 
 - `EMAIL_PROVIDER`, default `resend`. To add one, implement `EmailProvider` and register it in `server/email/index.ts`.
-- `EMAIL_DIGEST_CRON`, a UTC schedule, default `0 0 14 * * *`
+- `EMAIL_DIGEST_CRON`, a UTC schedule, default `0 0 20 * * *` (20:00 UTC)
 
 Users turn the digest on from the Settings page. Run the email tests with `npm run test:server`.

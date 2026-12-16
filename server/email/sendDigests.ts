@@ -7,8 +7,8 @@ import { buildDigestEmail, getWaitingMatches } from './digest';
 import { EmailQuotaError, type EmailProvider } from './types';
 import { createUnsubscribeToken } from './unsubscribe';
 
-// 14:00 UTC is 9am US Eastern in winter
-const DEFAULT_DIGEST_SCHEDULE = '0 0 14 * * *';
+// 20:00 UTC is 3pm US Eastern in winter, 4pm in summer
+const DEFAULT_DIGEST_SCHEDULE = '0 0 20 * * *';
 const PAUSE_BETWEEN_SENDS_MS = 250;
 
 export interface ClerkEmailUser {
