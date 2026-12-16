@@ -51,14 +51,12 @@ const clerkClient = createClerkClient({
 // digest links need HOST_URL, so email stays off without it
 const emailProvider = process.env.HOST_URL ? getEmailProvider() : null;
 
-dbInitialized.then(() => {
-  cron.schedule('0 0 0 * * *', removeOldMatches);
-  startDailyDigest({ provider: emailProvider, clerkClient });
 // admin notifications (signups, daily recap) go to this Discord user
 const ADMIN_DISCORD_ID = '141007914386194432'; // me :)
 
 dbInitialized.then(() => {
   cron.schedule('0 0 0 * * *', removeOldMatches);
+  startDailyDigest({ provider: emailProvider, clerkClient });
   cron.schedule(
     '0 30 9 * * *',
     async () => {
