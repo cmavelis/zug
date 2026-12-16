@@ -10,6 +10,7 @@ import Logo from '@/assets/logo.svg';
 import { useClerkUser } from '@/composables/useClerkUser';
 import { useUser } from '@/composables/useUser';
 import { usePushSubscriptionSync } from '@/composables/usePushNotifications';
+import { signUpRedirectUrl } from '@/utils/signUp';
 
 const squareSize = BOARD_PIXEL_SIZE + 'px';
 const root = document.querySelector(':root');
@@ -27,7 +28,12 @@ const accountMenuItems = computed<MenuItem[]>(() => [
   {
     label: 'Sign in',
     icon: 'pi pi-sign-in',
-    command: () => clerk.value?.openSignIn(),
+    command: () =>
+      clerk.value?.openSignIn({
+        signUpForceRedirectUrl: signUpRedirectUrl(
+          router.currentRoute.value.fullPath,
+        ),
+      }),
   },
   {
     label: 'Notification settings',

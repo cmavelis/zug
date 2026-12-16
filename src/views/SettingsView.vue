@@ -1,9 +1,12 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted } from 'vue';
+import { computed, onMounted, onUnmounted, watch } from 'vue';
+import { useRoute } from 'vue-router';
 import { SignInButton, useAuth } from '@clerk/vue';
+import { useEmailDigest } from '@/composables/useEmailDigest';
 import { usePushNotifications } from '@/composables/usePushNotifications';
 import { useToast } from '@/composables/useToast';
 import { useUser } from '@/composables/useUser';
+import { safeReturnPath, signUpRedirectUrl } from '@/utils/signUp';
 
 // Sections are gated by user type: 'anonymous' has nothing to configure yet,
 // guests and Clerk users can both get notifications. Put account-only
@@ -11,6 +14,13 @@ import { useUser } from '@/composables/useUser';
 const { userType } = useUser();
 // before Clerk loads, a signed-in user looks like a guest or anonymous
 const { isLoaded } = useAuth();
+
+// Clerk sends new accounts here with ?welcome=1&next=<where they signed up>
+const route = useRoute();
+const isWelcome = computed(
+  () => route.query.welcome !== undefined && userType.value === 'clerk',
+);
+const continueTo = computed(() => safeReturnPath(route.query.next) ?? '/');
 
 const {
   isSupported,
@@ -89,11 +99,76 @@ const toggle = async () => {
     });
   }
 };
+
+// email needs a verified address, which only Clerk accounts have
+const {
+  preferences: email,
+  isBusy: isEmailBusy,
+  load: loadEmail,
+  setDigestEnabled,
+  sendTest: sendTestEmail,
+} = useEmailDigest();
+watch(
+  userType,
+  (type) => {
+    if (type === 'clerk') loadEmail();
+  },
+  { immediate: true },
+);
+
+const emailStatus = computed(() => {
+  if (!email.value?.email)
+    return 'Add a verified email address to your account to get a daily email when matches are waiting on your move.';
+  return email.value.digestEnabled
+    ? `On. One email a day goes to ${email.value.email} when matches are waiting on your move.`
+    : `Get one email a day at ${email.value.email} when matches are waiting on your move.`;
+});
+
+const sendTest = async () => {
+  try {
+    const { to, sample } = await sendTestEmail();
+    toast.add({
+      severity: 'success',
+      summary: `Test email sent to ${to}`,
+      detail: sample
+        ? 'No matches are waiting on you, so it lists sample matches.'
+        : undefined,
+    });
+  } catch (error) {
+    toast.add({
+      severity: 'error',
+      summary: 'Could not send test email',
+      detail: (error as Error).message,
+    });
+  }
+};
+
+const toggleEmail = async () => {
+  const enable = !email.value?.digestEnabled;
+  try {
+    await setDigestEnabled(enable);
+    toast.add(
+      enable
+        ? { severity: 'success', summary: 'Daily email on' }
+        : { severity: 'info', summary: 'Daily email turned off' },
+    );
+  } catch (error) {
+    toast.add({
+      severity: 'error',
+      summary: 'Could not change daily email',
+      detail: (error as Error).message,
+    });
+  }
+};
 </script>
 
 <template>
   <main class="settings">
     <h1>Settings</h1>
+    <p v-if="isLoaded && isWelcome" class="welcome">
+      Welcome to zug! Choose how you'd like to hear when it's your move. You can
+      change this later from your account menu.
+    </p>
 
     <template v-if="!isLoaded" />
 
@@ -101,7 +176,7 @@ const toggle = async () => {
       <p class="status">
         Sign in, or start a game as a guest, to change your settings.
       </p>
-      <SignInButton />
+      <SignInButton :sign-up-force-redirect-url="signUpRedirectUrl()" />
     </section>
 
     <section v-else>
@@ -132,6 +207,24 @@ const toggle = async () => {
         </ul>
       </div>
     </section>
+
+    <section v-if="isLoaded && userType === 'clerk' && email?.available">
+      <h2>Daily email</h2>
+      <p class="status">{{ emailStatus }}</p>
+      <button v-if="email.email" :disabled="isEmailBusy" @click="toggleEmail">
+        <i class="pi pi-envelope" />
+        {{ email.digestEnabled ? 'Turn off' : 'Turn on' }}
+      </button>
+      <div v-if="email.email" class="help">
+        <button class="link-button" :disabled="isEmailBusy" @click="sendTest">
+          Send me a test email now
+        </button>
+      </div>
+    </section>
+
+    <RouterLink v-if="isLoaded && isWelcome" :to="continueTo" class="continue">
+      Continue <i class="pi pi-arrow-right" />
+    </RouterLink>
   </main>
 </template>
 
@@ -164,6 +257,29 @@ button {
 
 .status {
   margin-bottom: 0.75rem;
+}
+
+.help .link-button {
+  margin: 0;
+  padding: 0;
+  font-size: 14px;
+  background: none;
+  border: none;
+  color: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.welcome {
+  margin-bottom: 0.5rem;
+}
+
+.continue {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 1.5rem;
+  font-size: 15px;
 }
 
 .tip {

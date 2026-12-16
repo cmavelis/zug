@@ -6,6 +6,7 @@ import App from './App.vue';
 import router from './router';
 import { clerkPlugin } from '@clerk/vue';
 import { registerServiceWorker } from './registerServiceWorker';
+import { signUpRedirectUrl } from './utils/signUp';
 
 const PUBLISHABLE_KEY = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
 
@@ -25,7 +26,11 @@ const app = createApp(App);
 app.use(router);
 app.use(PrimeVue);
 app.use(ToastService);
-app.use(clerkPlugin, { publishableKey: PUBLISHABLE_KEY });
+app.use(clerkPlugin, {
+  publishableKey: PUBLISHABLE_KEY,
+  // for sign-ups that don't come through our sign-in buttons
+  signUpFallbackRedirectUrl: signUpRedirectUrl(),
+});
 app.directive('tooltip', Tooltip);
 
 app.mount('#app');
