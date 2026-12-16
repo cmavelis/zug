@@ -300,6 +300,7 @@ registerEmailRoutes(server.router, {
   provider: emailProvider,
   clerkClient,
   getUserFromAuthHeader,
+  hostUrl: process.env.HOST_URL,
 });
 
 server.router.post(

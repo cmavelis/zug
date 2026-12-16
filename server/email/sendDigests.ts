@@ -3,36 +3,13 @@ import cron from 'node-cron';
 import { Op } from 'sequelize';
 
 import { EmailPreference, User } from '../db';
-import { buildDigestEmail, getWaitingMatches } from './digest';
+import { buildDigestEmail } from './digest';
 import { EmailQuotaError, type EmailProvider } from './types';
-import { createUnsubscribeToken } from './unsubscribe';
+import { prepareDigest, unsubscribeUrl, type ClerkUsers } from './userDigest';
 
 // 20:00 UTC is 3pm US Eastern in winter, 4pm in summer
 const DEFAULT_DIGEST_SCHEDULE = '0 0 20 * * *';
 const PAUSE_BETWEEN_SENDS_MS = 250;
-
-export interface ClerkEmailUser {
-  username: string | null;
-  primaryEmailAddressId: string | null;
-  emailAddresses: {
-    id: string;
-    emailAddress: string;
-    verification: { status: string } | null;
-  }[];
-}
-
-export interface ClerkUsers {
-  users: { getUser(id: string): Promise<ClerkEmailUser> };
-}
-
-export const getVerifiedEmail = (clerkUser: ClerkEmailUser) => {
-  const primary = clerkUser.emailAddresses.find(
-    (address) => address.id === clerkUser.primaryEmailAddressId,
-  );
-  return primary?.verification?.status === 'verified'
-    ? primary.emailAddress
-    : null;
-};
 
 // Marks today's digest as sent first, so overlapping runs can't double-send
 const claimToday = async (userId: string, today: string) => {
@@ -75,14 +52,7 @@ export const sendDigests = async ({
     const user = preference.User;
     let claimed = false;
     try {
-      if (!user.clerkId) {
-        summary.skipped++;
-        continue;
-      }
-      const clerkUser = await clerkClient.users.getUser(user.clerkId);
-      const to = getVerifiedEmail(clerkUser);
-      const names = [user.name, clerkUser.username].filter(Boolean);
-      const matches = getWaitingMatches(names, await user.getMatches(), now);
+      const { to, matches } = await prepareDigest(user, clerkClient, now);
       if (!to || !matches.length) {
         summary.skipped++;
         continue;
@@ -94,13 +64,12 @@ export const sendDigests = async ({
         continue;
       }
 
-      const token = createUnsubscribeToken(user.id);
       await provider.send(
         buildDigestEmail({
           to,
           matches,
           hostUrl,
-          unsubscribeUrl: `${hostUrl}/api/email/unsubscribe?token=${token}`,
+          unsubscribeUrl: unsubscribeUrl(hostUrl, user.id),
           idempotencyKey: `digest/${user.id}/${today}`,
         }),
       );

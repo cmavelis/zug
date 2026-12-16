@@ -16,15 +16,22 @@ export const useEmailDigest = () => {
   const preferences = ref<EmailPreferences | null>(null);
   const isBusy = ref(false);
 
-  const request = async (init: RequestInit = {}) => {
+  const request = async <T = EmailPreferences>(
+    path = 'preferences',
+    init: RequestInit = {},
+  ) => {
     const token = await getClerkToken();
     if (!token) throw new Error('Not signed in');
-    const response = await fetch(`${getServerURL()}/api/email/preferences`, {
+    const response = await fetch(`${getServerURL()}/api/email/${path}`, {
       ...init,
       headers: { authorization: token, 'Content-Type': 'application/json' },
     });
-    if (!response.ok) throw new Error(`Request failed (${response.status})`);
-    return (await response.json()) as EmailPreferences;
+    if (!response.ok) {
+      // the server's 4xx messages are written for people
+      const message = response.status < 500 && (await response.text());
+      throw new Error(message || `Request failed (${response.status})`);
+    }
+    return (await response.json()) as T;
   };
 
   const load = async () => {
@@ -38,7 +45,7 @@ export const useEmailDigest = () => {
   const setDigestEnabled = async (digestEnabled: boolean) => {
     isBusy.value = true;
     try {
-      preferences.value = await request({
+      preferences.value = await request('preferences', {
         method: 'PUT',
         body: JSON.stringify({ digestEnabled }),
       });
@@ -47,5 +54,17 @@ export const useEmailDigest = () => {
     }
   };
 
-  return { preferences, isBusy, load, setDigestEnabled };
+  /** Sends the digest to the user now. `sample` means no matches were waiting. */
+  const sendTest = async () => {
+    isBusy.value = true;
+    try {
+      return await request<{ to: string; sample: boolean }>('test', {
+        method: 'POST',
+      });
+    } finally {
+      isBusy.value = false;
+    }
+  };
+
+  return { preferences, isBusy, load, setDigestEnabled, sendTest };
 };

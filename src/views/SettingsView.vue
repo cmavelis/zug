@@ -106,6 +106,7 @@ const {
   isBusy: isEmailBusy,
   load: loadEmail,
   setDigestEnabled,
+  sendTest: sendTestEmail,
 } = useEmailDigest();
 watch(
   userType,
@@ -122,6 +123,25 @@ const emailStatus = computed(() => {
     ? `On. One email a day goes to ${email.value.email} when matches are waiting on your move.`
     : `Get one email a day at ${email.value.email} when matches are waiting on your move.`;
 });
+
+const sendTest = async () => {
+  try {
+    const { to, sample } = await sendTestEmail();
+    toast.add({
+      severity: 'success',
+      summary: `Test email sent to ${to}`,
+      detail: sample
+        ? 'No matches are waiting on you, so it lists sample matches.'
+        : undefined,
+    });
+  } catch (error) {
+    toast.add({
+      severity: 'error',
+      summary: 'Could not send test email',
+      detail: (error as Error).message,
+    });
+  }
+};
 
 const toggleEmail = async () => {
   const enable = !email.value?.digestEnabled;
@@ -195,6 +215,11 @@ const toggleEmail = async () => {
         <i class="pi pi-envelope" />
         {{ email.digestEnabled ? 'Turn off' : 'Turn on' }}
       </button>
+      <div v-if="email.email" class="help">
+        <button class="link-button" :disabled="isEmailBusy" @click="sendTest">
+          Send me a test email now
+        </button>
+      </div>
     </section>
 
     <RouterLink v-if="isLoaded && isWelcome" :to="continueTo" class="continue">
@@ -232,6 +257,17 @@ button {
 
 .status {
   margin-bottom: 0.75rem;
+}
+
+.help .link-button {
+  margin: 0;
+  padding: 0;
+  font-size: 14px;
+  background: none;
+  border: none;
+  color: inherit;
+  text-decoration: underline;
+  cursor: pointer;
 }
 
 .welcome {

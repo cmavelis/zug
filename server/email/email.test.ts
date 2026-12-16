@@ -8,8 +8,9 @@ import {
 } from './digest';
 import { getEmailProvider, getFromAddress } from './index';
 import { createResendProvider } from './resendProvider';
-import { EmailQuotaError } from './types';
+import { EmailQuotaError, type EmailMessage } from './types';
 import { createUnsubscribeToken, readUnsubscribeToken } from './unsubscribe';
+import { sendTestDigest } from './userDigest';
 
 const now = new Date('2026-11-23T14:00:00Z');
 const match = (overrides: Partial<DigestMatch> = {}): DigestMatch => ({
@@ -189,5 +190,60 @@ describe('unsubscribe tokens', () => {
       subject: 'user-1',
     });
     expect(readUnsubscribeToken(forged)).toBeNull();
+  });
+});
+
+describe('sendTestDigest', () => {
+  beforeAll(() => {
+    process.env.AUTH_SECRET = 'test-secret';
+  });
+
+  const clerkUser = (status: string) => ({
+    username: 'ana',
+    primaryEmailAddressId: 'e1',
+    emailAddresses: [
+      { id: 'e1', emailAddress: 'ana@zug.test', verification: { status } },
+    ],
+  });
+  const send = async (matches: DigestMatch[], status = 'verified') => {
+    const sent: EmailMessage[] = [];
+    const result = await sendTestDigest({
+      provider: { name: 'fake', send: async (m) => void sent.push(m) },
+      clerkClient: { users: { getUser: async () => clerkUser(status) } },
+      hostUrl: 'https://zug.games',
+      user: {
+        id: 'u1',
+        name: 'ana',
+        clerkId: 'c1',
+        getMatches: async () => matches,
+      },
+      now,
+    });
+    return { result, sent };
+  };
+
+  it("sends the user's waiting matches, marked as a test", async () => {
+    const { result, sent } = await send([match()]);
+    expect(result).toEqual({ to: 'ana@zug.test', sample: false });
+    expect(sent).toHaveLength(1);
+    expect(sent[0].subject).toBe('[test] zug: your move against bo');
+    expect(sent[0].idempotencyKey).toBe(`test/u1/${now.getTime()}`);
+    expect(sent[0].headers?.['List-Unsubscribe']).toMatch(
+      /^<https:\/\/zug\.games\/api\/email\/unsubscribe\?token=/,
+    );
+  });
+
+  it('uses sample matches when none are waiting', async () => {
+    const { result, sent } = await send([]);
+    expect(result?.sample).toBe(true);
+    expect(sent[0].subject).toBe(
+      '[test] zug: 2 matches are waiting for your move',
+    );
+  });
+
+  it('sends nothing without a verified email', async () => {
+    const { result, sent } = await send([match()], 'unverified');
+    expect(result).toBeNull();
+    expect(sent).toHaveLength(0);
   });
 });

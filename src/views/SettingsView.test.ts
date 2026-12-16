@@ -125,6 +125,50 @@ describe('daily email settings', () => {
     );
   });
 
+  const testButton = (wrapper: Awaited<ReturnType<typeof mountSettings>>) =>
+    emailSection(wrapper)
+      ?.findAll('button')
+      .find((b) => b.text().includes('test email'));
+
+  it('sends a test email', async () => {
+    respondWith(preferences(), { to: 'ana@example.com', sample: true });
+    const wrapper = await mountSettings();
+
+    await testButton(wrapper)?.trigger('click');
+    await flushPromises();
+
+    const [url, init] = fetchMock.mock.calls[1];
+    expect(url).toMatch(/\/api\/email\/test$/);
+    expect(init?.method).toBe('POST');
+    expect(toastAdd).toHaveBeenCalledWith(
+      expect.objectContaining({
+        severity: 'success',
+        summary: 'Test email sent to ana@example.com',
+        detail: expect.stringContaining('sample matches'),
+      }),
+    );
+  });
+
+  it("shows the server's reason when a test email is refused", async () => {
+    respondWith(preferences());
+    fetchMock.mockResolvedValueOnce(
+      new Response('Wait a minute before sending another test email', {
+        status: 429,
+      }),
+    );
+    const wrapper = await mountSettings();
+
+    await testButton(wrapper)?.trigger('click');
+    await flushPromises();
+
+    expect(toastAdd).toHaveBeenCalledWith(
+      expect.objectContaining({
+        severity: 'error',
+        detail: 'Wait a minute before sending another test email',
+      }),
+    );
+  });
+
   it('is hidden when the server has email turned off', async () => {
     respondWith(preferences({ available: false }));
     expect(emailSection(await mountSettings())).toBeUndefined();
