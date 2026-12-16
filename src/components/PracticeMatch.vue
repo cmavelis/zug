@@ -12,7 +12,15 @@ import { gameSetup } from '@/game/zugzwang/gameSetup';
 import { DEFAULT_ZUG_CONFIG } from '@/game/zugzwang/config';
 import type { BotLevel } from '@/game/bot';
 
-const props = defineProps<{ level: BotLevel; pointsToWin: number }>();
+const props = withDefaults(
+  defineProps<{
+    level: BotLevel;
+    pointsToWin: number;
+    // the human's seat; the bot takes the other one
+    humanPlayer?: 0 | 1;
+  }>(),
+  { humanPlayer: 1 },
+);
 const emit = defineEmits<{ (e: 'new-game'): void }>();
 
 const practiceGame: ZugGameObject = {
@@ -23,8 +31,10 @@ const practiceGame: ZugGameObject = {
 
 // fresh match on every mount (local matches are cached per matchID)
 const matchID = `practice-${Date.now()}`;
-const human = useZugClient('0', practiceGame, matchID);
-const bot = useZugClient('1', practiceGame, matchID);
+const humanID = props.humanPlayer;
+const botID = (1 - humanID) as 0 | 1;
+const human = useZugClient(String(humanID) as '0' | '1', practiceGame, matchID);
+const bot = useZugClient(String(botID) as '0' | '1', practiceGame, matchID);
 
 const { thinking } = usePracticeBot(bot, toRef(props, 'level'));
 
@@ -52,19 +62,29 @@ const historyLabel = computed(() =>
       }`,
 );
 
-const score = computed(() => gameState.G.score);
+const humanScore = computed(() => gameState.G.score?.[humanID]);
+const botScore = computed(() => gameState.G.score?.[botID]);
 const winner = computed(() => gameState.ctx.gameover?.winner);
+// from the human's side, whichever seat they're in: 0 = human, 1 = bot
+const result = computed(() => {
+  if (winner.value === undefined) return undefined;
+  if (winner.value === humanID) return 0;
+  if (winner.value === botID) return 1;
+  return -1;
+});
 useBotMatchTracking({
   level: props.level,
   pointsToWin: props.pointsToWin,
-  winner,
-  score,
+  winner: result,
+  score: computed(
+    () => gameState.G.score && { 0: humanScore.value, 1: botScore.value },
+  ),
 });
 const lastTurnSeen = computed(
-  () => gameState.G.players?.[0]?.seenLatestTurn ?? true,
+  () => gameState.G.players?.[humanID]?.seenLatestTurn ?? true,
 );
 const botDone = computed(
-  () => gameState.ctx.activePlayers?.[1] === 'resolution',
+  () => gameState.ctx.activePlayers?.[botID] === 'resolution',
 );
 </script>
 
@@ -75,7 +95,7 @@ const botDone = computed(
       <span />
       <span class="checked">You</span>
       <span class="score"
-        >({{ score?.[0] ?? '?' }}) - ({{ score?.[1] ?? '?' }})</span
+        >({{ humanScore ?? '?' }}) - ({{ botScore ?? '?' }})</span
       >
       <span>Bot ({{ level }})</span>
       <span />
@@ -92,9 +112,9 @@ const botDone = computed(
     </div>
 
     <div class="game-phase-text">
-      <p v-if="winner === 0" class="game-over">You win!</p>
-      <p v-else-if="winner === 1" class="game-over">The bot wins.</p>
-      <p v-else-if="winner === -1" class="game-over">It's a tie!</p>
+      <p v-if="result === 0" class="game-over">You win!</p>
+      <p v-else-if="result === 1" class="game-over">The bot wins.</p>
+      <p v-else-if="result === -1" class="game-over">It's a tie!</p>
       <span v-else-if="!lastTurnSeen" class="info-message">
         <Button @click="replayLastTurn()" label="GO!" />
       </span>
@@ -109,7 +129,7 @@ const botDone = computed(
       :state="boardState"
       :ctx="gameState.ctx"
       :config="gameState.G.config"
-      :playerID="0"
+      :playerID="humanID"
       :showOrders="true"
       :isActiveTurn="isActiveTurn"
     />

@@ -39,9 +39,9 @@ afterEach(() => {
   clients.splice(0);
 });
 
-const mountPractice = () => {
+const mountPractice = (humanPlayer?: 0 | 1) => {
   const wrapper = mount(PracticeMatch, {
-    props: { level: 'easy', pointsToWin: 4 },
+    props: { level: 'easy', pointsToWin: 4, humanPlayer },
     global: {
       // unstyled: jsdom cannot parse the CSS PrimeVue injects
       plugins: [[PrimeVue, { unstyled: true }]],
@@ -57,7 +57,12 @@ const getG = (client: ZugClient) =>
 
 /** play the human's turn, then wait for the bot's turn and resolution */
 const playTurn = async (human: ZugClient) => {
-  const orders = chooseTurnOrders(stripSecrets(getG(human), '0'), 0, 'easy');
+  const seat = human.playerID.value as 0 | 1;
+  const orders = chooseTurnOrders(
+    stripSecrets(getG(human), String(seat)),
+    seat,
+    'easy',
+  );
   orders.forEach((order) => human.client.moves.addOrder(order));
   human.client.moves.endTurn();
   await vi.waitFor(() => expect(getG(human).history).toHaveLength(1));
@@ -76,6 +81,16 @@ const back = (w: VueWrapper) => button(w, 'Back one step');
 const forward = (w: VueWrapper) => button(w, 'Forward one step');
 const replay = (w: VueWrapper) => button(w, 'Replay last turn');
 
+describe('PracticeMatch seats', () => {
+  it('seats the human as player 2 by default', () => {
+    mountPractice();
+    const [human, bot] = clients;
+
+    expect(human.playerID.value).toBe(1);
+    expect(bot.playerID.value).toBe(0);
+  });
+});
+
 describe('PracticeMatch history controls', () => {
   it('are disabled before any turn has been played', () => {
     const wrapper = mountPractice();
@@ -86,31 +101,34 @@ describe('PracticeMatch history controls', () => {
     expect(replay(wrapper).attributes('disabled')).toBeDefined();
   });
 
-  it('step through the last turn and replay it', async () => {
-    const wrapper = mountPractice();
-    const [human] = clients;
-    await playTurn(human);
-    const steps = getG(human).history[0].length;
+  it.each([undefined, 0, 1] as const)(
+    'step through the last turn and replay it (human seat: %s)',
+    async (humanPlayer) => {
+      const wrapper = mountPractice(humanPlayer);
+      const [human] = clients;
+      await playTurn(human);
+      const steps = getG(human).history[0].length;
 
-    // a resolved turn is shown from its first step
-    expect(label(wrapper)).toBe(`Turn 1, step 1/${steps}`);
-    expect(back(wrapper).attributes('disabled')).toBeDefined();
+      // a resolved turn is shown from its first step
+      expect(label(wrapper)).toBe(`Turn 1, step 1/${steps}`);
+      expect(back(wrapper).attributes('disabled')).toBeDefined();
 
-    await forward(wrapper).trigger('click');
-    expect(label(wrapper)).toBe(`Turn 1, step 2/${steps}`);
-    await back(wrapper).trigger('click');
-    expect(label(wrapper)).toBe(`Turn 1, step 1/${steps}`);
+      await forward(wrapper).trigger('click');
+      expect(label(wrapper)).toBe(`Turn 1, step 2/${steps}`);
+      await back(wrapper).trigger('click');
+      expect(label(wrapper)).toBe(`Turn 1, step 1/${steps}`);
 
-    // stepping past the last step returns to the turn being planned
-    for (let i = 0; i < steps; i++) await forward(wrapper).trigger('click');
-    expect(label(wrapper)).toBe('Current turn');
-    expect(forward(wrapper).attributes('disabled')).toBeDefined();
+      // stepping past the last step returns to the turn being planned
+      for (let i = 0; i < steps; i++) await forward(wrapper).trigger('click');
+      expect(label(wrapper)).toBe('Current turn');
+      expect(forward(wrapper).attributes('disabled')).toBeDefined();
 
-    // and back again lands on the last turn's final step
-    await back(wrapper).trigger('click');
-    expect(label(wrapper)).toBe(`Turn 1, step ${steps}/${steps}`);
+      // and back again lands on the last turn's final step
+      await back(wrapper).trigger('click');
+      expect(label(wrapper)).toBe(`Turn 1, step ${steps}/${steps}`);
 
-    await replay(wrapper).trigger('click');
-    expect(label(wrapper)).toBe(`Turn 1, step 1/${steps}`);
-  });
+      await replay(wrapper).trigger('click');
+      expect(label(wrapper)).toBe(`Turn 1, step 1/${steps}`);
+    },
+  );
 });

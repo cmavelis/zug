@@ -16,8 +16,10 @@ export function useBotMatchTracking({
 }: {
   level: BotLevel;
   pointsToWin: number;
+  // from the human's side: 0 = human, 1 = bot, -1 = tie
   winner: Ref<number | undefined>;
-  score: Ref<{ [playerID: number]: number } | undefined>;
+  // 0 = human's score, 1 = bot's score
+  score: Ref<{ [side: number]: number } | undefined>;
 }) {
   const { isLoaded, getToken } = useAuth();
   const { guestData, createNewGuest } = useUser();
