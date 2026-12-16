@@ -27,6 +27,9 @@ import {
   sendPushToUser,
   type PushPayload,
 } from './push';
+import { getEmailProvider } from './email';
+import { registerEmailRoutes } from './email/routes';
+import { startDailyDigest } from './email/sendDigests';
 
 // src/game uses lodash named imports, which only work when loaded as CommonJS
 // TODO: switch to lodash-es
@@ -44,7 +47,13 @@ const clerkClient = createClerkClient({
   secretKey: process.env.CLERK_SECRET_KEY,
 });
 
-dbInitialized.then(() => cron.schedule('0 0 0 * * *', removeOldMatches));
+// digest links need HOST_URL, so email stays off without it
+const emailProvider = process.env.HOST_URL ? getEmailProvider() : null;
+
+dbInitialized.then(() => {
+  cron.schedule('0 0 0 * * *', removeOldMatches);
+  startDailyDigest({ provider: emailProvider, clerkClient });
+});
 
 const getDiscordFromClerk = async (clerkUserId: string) => {
   const clerkUser = await clerkClient.users.getUser(clerkUserId);
@@ -286,6 +295,12 @@ const server = Server({
 // Build path relative to this file
 const frontEndAppBuildPath = path.resolve(import.meta.dirname, '../dist');
 server.app.use(serve(frontEndAppBuildPath));
+
+registerEmailRoutes(server.router, {
+  provider: emailProvider,
+  clerkClient,
+  getUserFromAuthHeader,
+});
 
 server.router.post(
   '/api/guest/login',

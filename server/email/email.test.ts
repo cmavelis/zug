@@ -1,0 +1,151 @@
+import jwt from 'jsonwebtoken';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+
+import { buildDigestEmail, getWaitingMatches, type DigestMatch } from './digest';
+import { getEmailProvider } from './index';
+import { createResendProvider } from './resendProvider';
+import { EmailQuotaError } from './types';
+import { createUnsubscribeToken, readUnsubscribeToken } from './unsubscribe';
+
+const now = new Date('2026-11-23T14:00:00Z');
+const match = (overrides: Partial<DigestMatch> = {}): DigestMatch => ({
+  id: 'm1',
+  players: { 0: { name: 'ana' }, 1: { name: 'bo' } },
+  state: { ctx: { activePlayers: { 0: 'planning', 1: 'resolution' } } },
+  updatedAt: '2026-11-22T14:00:00Z',
+  ...overrides,
+});
+
+describe('getWaitingMatches', () => {
+  it('includes a match waiting on the user', () => {
+    expect(getWaitingMatches(['ana'], [match()], now)).toEqual([
+      { id: 'm1', opponent: 'bo' },
+    ]);
+  });
+
+  it('matches a seat held under a renamed username', () => {
+    expect(getWaitingMatches(['old', 'ana'], [match()], now)).toHaveLength(1);
+  });
+
+  it.each([
+    ['already submitted', ['bo'], match()],
+    ['finished', ['ana'], match({ state: { ctx: { gameover: { winner: 0 }, activePlayers: { 0: 'planning' } } } })],
+    ['no opponent yet', ['ana'], match({ players: { 0: { name: 'ana' }, 1: {} } })],
+    ['stale', ['ana'], match({ updatedAt: '2026-11-01T14:00:00Z' })],
+    ['not seated', ['cy'], match()],
+  ])('excludes a match that is %s', (_label, names, candidate) => {
+    expect(getWaitingMatches(names as string[], [candidate], now)).toEqual([]);
+  });
+});
+
+describe('buildDigestEmail', () => {
+  const input = {
+    to: 'ana@example.com',
+    hostUrl: 'https://zug.test',
+    unsubscribeUrl: 'https://zug.test/api/email/unsubscribe?token=t',
+    idempotencyKey: 'digest/u/2026-11-23',
+  };
+
+  it('escapes opponent names in HTML', () => {
+    const { html } = buildDigestEmail({
+      ...input,
+      matches: [{ id: 'm1', opponent: '<img src=x>' }],
+    });
+    expect(html).toContain('&lt;img src=x&gt;');
+    expect(html).not.toContain('<img');
+  });
+
+  it('adds one-click unsubscribe headers', () => {
+    const { headers } = buildDigestEmail({
+      ...input,
+      matches: [{ id: 'm1', opponent: 'bo' }],
+    });
+    expect(headers).toEqual({
+      'List-Unsubscribe': `<${input.unsubscribeUrl}>`,
+      'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+    });
+  });
+});
+
+describe('resend provider', () => {
+  const message = {
+    to: 'ana@example.com',
+    subject: 's',
+    html: '<p>h</p>',
+    text: 't',
+    idempotencyKey: 'key',
+  };
+
+  it('sends the expected request', async () => {
+    const fetchImpl = vi.fn(async () => new Response('{"id":"1"}'));
+    const provider = createResendProvider({
+      apiKey: 're_test',
+      from: 'zug <a@zug.test>',
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+    });
+    await provider.send(message);
+
+    const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe('https://api.resend.com/emails');
+    expect(init.headers).toMatchObject({
+      Authorization: 'Bearer re_test',
+      'Idempotency-Key': 'key',
+    });
+    expect(JSON.parse(init.body as string)).toMatchObject({
+      from: 'zug <a@zug.test>',
+      to: message.to,
+    });
+  });
+
+  it('reports quota errors separately', async () => {
+    const fetchImpl = vi.fn(
+      async () =>
+        new Response('{"name":"daily_quota_exceeded","message":"over"}', {
+          status: 429,
+        }),
+    );
+    const provider = createResendProvider({
+      apiKey: 're_test',
+      from: 'a@zug.test',
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+    });
+    await expect(provider.send(message)).rejects.toBeInstanceOf(EmailQuotaError);
+  });
+});
+
+describe('getEmailProvider', () => {
+  it('is off until configured', () => {
+    expect(getEmailProvider({})).toBeNull();
+  });
+
+  it('selects resend by default', () => {
+    const env = { RESEND_API_KEY: 're_test', EMAIL_FROM: 'a@zug.test' };
+    expect(getEmailProvider(env)?.name).toBe('resend');
+  });
+
+  it('rejects an unknown provider', () => {
+    expect(getEmailProvider({ EMAIL_PROVIDER: 'nope' })).toBeNull();
+  });
+});
+
+describe('unsubscribe tokens', () => {
+  beforeAll(() => {
+    process.env.AUTH_SECRET = 'test-secret';
+  });
+
+  it('round-trips a user ID', () => {
+    expect(readUnsubscribeToken(createUnsubscribeToken('user-1'))).toBe('user-1');
+  });
+
+  it('cannot be verified as an auth token', () => {
+    const token = createUnsubscribeToken('user-1');
+    expect(() => jwt.verify(token, 'test-secret')).toThrow();
+  });
+
+  it('rejects a token signed with the auth secret', () => {
+    const forged = jwt.sign({ purpose: 'email-unsubscribe' }, 'test-secret', {
+      subject: 'user-1',
+    });
+    expect(readUnsubscribeToken(forged)).toBeNull();
+  });
+});

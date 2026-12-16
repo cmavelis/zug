@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted } from 'vue';
+import { computed, onMounted, onUnmounted, watch } from 'vue';
 import { SignInButton, useAuth } from '@clerk/vue';
+import { useEmailDigest } from '@/composables/useEmailDigest';
 import { usePushNotifications } from '@/composables/usePushNotifications';
 import { useToast } from '@/composables/useToast';
 import { useUser } from '@/composables/useUser';
@@ -89,6 +90,47 @@ const toggle = async () => {
     });
   }
 };
+
+// email needs a verified address, which only Clerk accounts have
+const {
+  preferences: email,
+  isBusy: isEmailBusy,
+  load: loadEmail,
+  setDigestEnabled,
+} = useEmailDigest();
+watch(
+  userType,
+  (type) => {
+    if (type === 'clerk') loadEmail();
+  },
+  { immediate: true },
+);
+
+const emailStatus = computed(() => {
+  if (!email.value?.email)
+    return 'Add a verified email address to your account to get a daily email when matches are waiting on your move.';
+  return email.value.digestEnabled
+    ? `On. One email a day goes to ${email.value.email} when matches are waiting on your move.`
+    : `Get one email a day at ${email.value.email} when matches are waiting on your move.`;
+});
+
+const toggleEmail = async () => {
+  const enable = !email.value?.digestEnabled;
+  try {
+    await setDigestEnabled(enable);
+    toast.add(
+      enable
+        ? { severity: 'success', summary: 'Daily email on' }
+        : { severity: 'info', summary: 'Daily email turned off' },
+    );
+  } catch (error) {
+    toast.add({
+      severity: 'error',
+      summary: 'Could not change daily email',
+      detail: (error as Error).message,
+    });
+  }
+};
 </script>
 
 <template>
@@ -131,6 +173,15 @@ const toggle = async () => {
           </li>
         </ul>
       </div>
+    </section>
+
+    <section v-if="isLoaded && userType === 'clerk' && email?.available">
+      <h2>Daily email</h2>
+      <p class="status">{{ emailStatus }}</p>
+      <button v-if="email.email" :disabled="isEmailBusy" @click="toggleEmail">
+        <i class="pi pi-envelope" />
+        {{ email.digestEnabled ? 'Turn off' : 'Turn on' }}
+      </button>
     </section>
   </main>
 </template>

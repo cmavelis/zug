@@ -58,6 +58,19 @@ export const PushSubscription = sequelize.define('PushSubscription', {
 User.hasMany(PushSubscription, { onDelete: 'CASCADE' });
 PushSubscription.belongsTo(User);
 
+// a separate table because sync() creates new tables but won't alter User
+export const EmailPreference = sequelize.define('EmailPreference', {
+  UserId: { type: DataTypes.UUID, primaryKey: true },
+  digestEnabled: {
+    type: DataTypes.BOOLEAN,
+    allowNull: false,
+    defaultValue: false,
+  },
+  lastDigestOn: { type: DataTypes.DATEONLY, allowNull: true },
+});
+User.hasOne(EmailPreference, { foreignKey: 'UserId', onDelete: 'CASCADE' });
+EmailPreference.belongsTo(User, { foreignKey: 'UserId' });
+
 Match.belongsToMany(User, { through: UserMatch });
 User.belongsToMany(Match, { through: UserMatch });
 export const dbInitialized = sequelize
