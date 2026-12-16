@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, watch } from 'vue';
+import { useRoute } from 'vue-router';
 import { SignInButton, useAuth } from '@clerk/vue';
 import { useEmailDigest } from '@/composables/useEmailDigest';
 import { usePushNotifications } from '@/composables/usePushNotifications';
 import { useToast } from '@/composables/useToast';
 import { useUser } from '@/composables/useUser';
+import { safeReturnPath, signUpRedirectUrl } from '@/utils/signUp';
 
 // Sections are gated by user type: 'anonymous' has nothing to configure yet,
 // guests and Clerk users can both get notifications. Put account-only
@@ -12,6 +14,13 @@ import { useUser } from '@/composables/useUser';
 const { userType } = useUser();
 // before Clerk loads, a signed-in user looks like a guest or anonymous
 const { isLoaded } = useAuth();
+
+// Clerk sends new accounts here with ?welcome=1&next=<where they signed up>
+const route = useRoute();
+const isWelcome = computed(
+  () => route.query.welcome !== undefined && userType.value === 'clerk',
+);
+const continueTo = computed(() => safeReturnPath(route.query.next) ?? '/');
 
 const {
   isSupported,
@@ -136,6 +145,10 @@ const toggleEmail = async () => {
 <template>
   <main class="settings">
     <h1>Settings</h1>
+    <p v-if="isLoaded && isWelcome" class="welcome">
+      Welcome to zug! Choose how you'd like to hear when it's your move. You can
+      change this later from your account menu.
+    </p>
 
     <template v-if="!isLoaded" />
 
@@ -143,7 +156,7 @@ const toggleEmail = async () => {
       <p class="status">
         Sign in, or start a game as a guest, to change your settings.
       </p>
-      <SignInButton />
+      <SignInButton :sign-up-force-redirect-url="signUpRedirectUrl()" />
     </section>
 
     <section v-else>
@@ -183,6 +196,10 @@ const toggleEmail = async () => {
         {{ email.digestEnabled ? 'Turn off' : 'Turn on' }}
       </button>
     </section>
+
+    <RouterLink v-if="isLoaded && isWelcome" :to="continueTo" class="continue">
+      Continue <i class="pi pi-arrow-right" />
+    </RouterLink>
   </main>
 </template>
 
@@ -215,6 +232,18 @@ button {
 
 .status {
   margin-bottom: 0.75rem;
+}
+
+.welcome {
+  margin-bottom: 0.5rem;
+}
+
+.continue {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 1.5rem;
+  font-size: 15px;
 }
 
 .tip {
