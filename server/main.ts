@@ -11,11 +11,12 @@ import cron from 'node-cron';
 import { decodeToken, encodeToken } from './auth';
 import { type EnhancedMatch } from './types';
 import { type LobbyAPI } from 'boardgame.io/dist/types/src/types';
-import { db, dbInitialized, Match, sequelize, User } from './db';
+import { BotMatch, db, dbInitialized, Match, sequelize, User } from './db';
 import { removeOldMatches } from './db/cleanup';
 import { createClerkClient, verifyToken } from '@clerk/backend';
 import { JwtPayload } from 'jsonwebtoken';
 import { messageDiscordUser } from './discordBot';
+import { getBotMatchRecap } from './botMatchRecap';
 import { generateGuestUsername } from './guestUser';
 import { getPlayersEnteringPlanning } from './notifications';
 import { forgetMatch, isSeatVisible, reportVisibility } from './presence';
@@ -53,6 +54,23 @@ const emailProvider = process.env.HOST_URL ? getEmailProvider() : null;
 dbInitialized.then(() => {
   cron.schedule('0 0 0 * * *', removeOldMatches);
   startDailyDigest({ provider: emailProvider, clerkClient });
+// admin notifications (signups, daily recap) go to this Discord user
+const ADMIN_DISCORD_ID = '141007914386194432'; // me :)
+
+dbInitialized.then(() => {
+  cron.schedule('0 0 0 * * *', removeOldMatches);
+  cron.schedule(
+    '0 30 9 * * *',
+    async () => {
+      try {
+        const message = await getBotMatchRecap();
+        await messageDiscordUser({ id: ADMIN_DISCORD_ID, message });
+      } catch (error) {
+        console.error('Bot match recap failed:', error);
+      }
+    },
+    { timezone: 'America/Los_Angeles' },
+  );
 });
 
 const getDiscordFromClerk = async (clerkUserId: string) => {
@@ -212,7 +230,7 @@ const findOrRegisterClerkUser = async (clerkJwtPayload: JwtPayload) => {
     });
     const message = `registered new user: ${name}!`;
     await messageDiscordUser({
-      id: '141007914386194432', // me :)
+      id: ADMIN_DISCORD_ID,
       message,
     });
     console.log(message);
@@ -407,6 +425,47 @@ server.router.post('/api/push/unsubscribe', koaBody(), async (ctx) => {
   // knowing the endpoint URL is proof enough that this browser owns it
   await removeSubscription(endpoint);
   ctx.body = { ok: true };
+});
+
+// Bot (practice) match tracking. Auth is optional: anonymous games are
+// recorded without a user.
+server.router.post('/api/bot-matches', koaBody(), async (ctx) => {
+  const { level, pointsToWin } = ctx.request.body ?? {};
+  if (typeof level !== 'string' || !Number.isInteger(pointsToWin)) {
+    ctx.throw(400, 'level and pointsToWin are required');
+  }
+  const user = await getUserFromAuthHeader(ctx.request.headers.authorization);
+  const botMatch = await BotMatch.create({
+    level,
+    pointsToWin,
+    UserId: user?.id ?? null,
+  });
+  console.debug(
+    `bot match started: ${botMatch.id} by ${
+      user?.name ?? 'anonymous'
+    } (${level})`,
+  );
+  ctx.status = 201;
+  ctx.body = { id: botMatch.id };
+});
+
+server.router.post('/api/bot-matches/:id/finish', koaBody(), async (ctx) => {
+  const { winner, score } = ctx.request.body ?? {};
+  if (![0, 1, -1].includes(winner)) {
+    ctx.throw(400, 'winner must be 0, 1 or -1');
+  }
+  const botMatch = await BotMatch.findByPk(ctx.params.id).catch(() => null);
+  if (!botMatch) {
+    ctx.throw(404, 'Bot match not found');
+  }
+  if (!botMatch.finishedAt) {
+    await botMatch.update({
+      winner,
+      score: Array.isArray(score) ? score : null,
+      finishedAt: new Date(),
+    });
+  }
+  ctx.status = 204;
 });
 
 interface MatchContext extends Koa.Context {

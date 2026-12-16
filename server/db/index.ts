@@ -70,6 +70,23 @@ export const EmailPreference = sequelize.define('EmailPreference', {
 });
 User.hasOne(EmailPreference, { foreignKey: 'UserId', onDelete: 'CASCADE' });
 EmailPreference.belongsTo(User, { foreignKey: 'UserId' });
+// practice games against the bot run client-side; this just records them.
+// createdAt = started; UserId is null for anonymous players
+export const BotMatch = sequelize.define('BotMatch', {
+  id: {
+    type: DataTypes.UUID,
+    primaryKey: true,
+    defaultValue: DataTypes.UUIDV4,
+  },
+  level: { type: DataTypes.STRING, allowNull: false },
+  pointsToWin: { type: DataTypes.INTEGER, allowNull: false },
+  finishedAt: { type: DataTypes.DATE, allowNull: true },
+  // 0 = human, 1 = bot, -1 = tie
+  winner: { type: DataTypes.INTEGER, allowNull: true },
+  score: { type: DataTypes.JSON, allowNull: true },
+});
+User.hasMany(BotMatch, { onDelete: 'SET NULL' });
+BotMatch.belongsTo(User);
 
 Match.belongsToMany(User, { through: UserMatch });
 User.belongsToMany(Match, { through: UserMatch });

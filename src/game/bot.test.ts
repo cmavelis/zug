@@ -4,7 +4,11 @@ import { SimulChess, type GameState } from '@/game/Game';
 import { gameSetup } from '@/game/zugzwang/gameSetup';
 import { DEFAULT_ZUG_CONFIG } from '@/game/zugzwang/config';
 import { stripSecrets } from '@/game/common';
-import { validateTurnEnd } from '@/game/zugzwang/validators';
+import {
+  ONE_PER_TURN_ORDER_TYPES,
+  validateTurnEnd,
+} from '@/game/zugzwang/validators';
+import type { Order } from '@/game/orders';
 import { chooseTurnOrders, randomPlan, type BotLevel } from '@/game/bot';
 
 const game: any = {
@@ -13,6 +17,14 @@ const game: any = {
 };
 const opening = (): GameState =>
   structuredClone(InitializeGame({ game, numPlayers: 2 }).G);
+
+const repeatedTypes = (orders: Order[]) =>
+  orders
+    .map((o) => o.type)
+    .filter(
+      (type, i, types) =>
+        ONE_PER_TURN_ORDER_TYPES.has(type) && types.indexOf(type) !== i,
+    );
 
 describe('chooseTurnOrders', () => {
   for (const level of ['easy', 'normal'] as BotLevel[]) {
@@ -24,6 +36,16 @@ describe('chooseTurnOrders', () => {
       expect(validateTurnEnd(1, G.orders, G.pieces).canEndTurn).toBe(true);
     });
   }
+
+  it.each(['easy', 'normal', 'hard'] as BotLevel[])(
+    '%s: uses each move/push type at most once',
+    (level) => {
+      for (let i = 0; i < 5; i++) {
+        const orders = chooseTurnOrders(stripSecrets(opening(), '1'), 1, level);
+        expect(repeatedTypes(orders)).toEqual([]);
+      }
+    },
+  );
 
   it('does not read the opponent orders', () => {
     const G = opening();
@@ -42,6 +64,14 @@ describe('chooseTurnOrders', () => {
     expect(types.has('attack')).toBe(false);
     expect(types.has('defend')).toBe(false);
     expect(types.size).toBeGreaterThan(0);
+  });
+
+  it('random plans never repeat a move/push type', () => {
+    const G = opening();
+    for (let i = 0; i < 300; i++) {
+      const plan = randomPlan(G, (i % 2) as 0 | 1);
+      expect(repeatedTypes(plan)).toEqual([]);
+    }
   });
 
   it('thinks without console errors, and restores console.log', () => {

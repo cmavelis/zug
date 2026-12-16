@@ -8,6 +8,12 @@ interface MatchHistoryProps {
   gameState: ReactiveGameState;
   route?: any;
   matchClientOne: SimulChessClient;
+  /**
+   * Once the game is over, show the final turn's scoring frame (the pieces
+   * that ended the game, still on the board) as the current view. The turn's
+   * last frame, with those pieces already removed, is then skipped.
+   */
+  showScoringAtGameOver?: boolean;
 }
 
 interface AnimateTurnArgs {
@@ -20,7 +26,24 @@ export function useMatchHistory({
   gameState,
   route,
   matchClientOne,
+  showScoringAtGameOver = false,
 }: MatchHistoryProps) {
+  // whether `turn`'s last two frames are replaced by the game-over view
+  function endsOnScoringView(turn: number) {
+    const { history } = gameState.G as GObject;
+    return Boolean(
+      showScoringAtGameOver &&
+        gameState.ctx.gameover &&
+        turn === history?.length &&
+        history[turn - 1].length >= 3,
+    );
+  }
+  /** the steps of `turn` that history navigation visits */
+  function stepCount(turn: number) {
+    const frames = gameState.G.history?.[turn - 1]?.length ?? 0;
+    return endsOnScoringView(turn) ? frames - 2 : frames;
+  }
+
   const historyTurn = ref<number>(
     route?.query?.turn ? Number(route.query.turn) : 1,
   );
@@ -49,8 +72,7 @@ export function useMatchHistory({
   }: AnimateTurnArgs) {
     while (
       historyTurn.value === startTurn &&
-      historyTurnStep.value <=
-        gameState.G.history[startTurn - 1].length - stepsBeforeEnd
+      historyTurnStep.value <= stepCount(startTurn) - stepsBeforeEnd
     ) {
       await sleep(speedInMs);
       incrementHistoryStep();
@@ -83,12 +105,13 @@ export function useMatchHistory({
   const historyTurnStep = ref(
     route?.query?.step ? Number(route.query.step) : 1,
   );
+  const turnStepCount = computed(() => stepCount(historyTurn.value));
   function incrementHistoryStep() {
-    if (gameLastTurn.value && historyTurnStep.value < gameLastTurn.value.length)
+    if (gameLastTurn.value && historyTurnStep.value < turnStepCount.value)
       historyTurnStep.value++;
     else if (
       gameLastTurn.value &&
-      historyTurnStep.value >= gameLastTurn.value.length &&
+      historyTurnStep.value >= turnStepCount.value &&
       historyTurn.value <= gameState.G.history.length
     ) {
       historyTurn.value++;
@@ -99,7 +122,7 @@ export function useMatchHistory({
     if (historyTurnStep.value > 1) historyTurnStep.value--;
     else if (historyTurnStep.value === 1 && historyTurn.value > 1) {
       historyTurn.value--;
-      historyTurnStep.value = gameState.G.history[historyTurn.value - 1].length;
+      historyTurnStep.value = stepCount(historyTurn.value);
     }
   }
   function setHistoryStep(value: number) {
@@ -114,6 +137,11 @@ export function useMatchHistory({
 
   const boardState = computed(() => {
     if (isActiveTurn.value) {
+      const { history } = gameState.G as GObject;
+      if (endsOnScoringView(history?.length)) {
+        const finalTurn = history[history.length - 1];
+        return finalTurn[finalTurn.length - 2];
+      }
       return gameState.G;
     }
     if (gameLastTurn.value) {
@@ -128,6 +156,7 @@ export function useMatchHistory({
     isActiveTurn,
     historyTurn,
     historyTurnStep,
+    turnStepCount,
     animateTurn,
     incrementHistoryStep,
     incrementHistoryTurn,
