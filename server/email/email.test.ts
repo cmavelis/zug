@@ -3,6 +3,8 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 
 import {
   buildDigestEmail,
+  buildDigestPush,
+  buildDigestText,
   getWaitingMatches,
   type DigestMatch,
 } from './digest';
@@ -10,7 +12,7 @@ import { getEmailProvider, getFromAddress } from './index';
 import { createResendProvider } from './resendProvider';
 import { EmailQuotaError, type EmailMessage } from './types';
 import { createUnsubscribeToken, readUnsubscribeToken } from './unsubscribe';
-import { sendTestDigest } from './userDigest';
+import { getDiscordId, sendTestDigest } from './userDigest';
 
 const now = new Date('2026-11-23T14:00:00Z');
 const match = (overrides: Partial<DigestMatch> = {}): DigestMatch => ({
@@ -52,6 +54,71 @@ describe('getWaitingMatches', () => {
     ['not seated', ['cy'], match()],
   ])('excludes a match that is %s', (_label, names, candidate) => {
     expect(getWaitingMatches(names as string[], [candidate], now)).toEqual([]);
+  });
+});
+
+describe('buildDigestText', () => {
+  it('lists each match with its link', () => {
+    expect(
+      buildDigestText(
+        [
+          { id: 'm1', opponent: 'bo' },
+          { id: 'a b', opponent: 'cy' },
+        ],
+        'https://zug.games',
+      ),
+    ).toBe(
+      'These zug matches are waiting for your move:\n- bo: https://zug.games/match/m1\n- cy: https://zug.games/match/a%20b',
+    );
+  });
+});
+
+describe('buildDigestPush', () => {
+  const opponents = (...names: string[]) =>
+    names.map((opponent, i) => ({ id: `m${i}`, opponent }));
+
+  it('opens the match when only one is waiting', () => {
+    expect(buildDigestPush(opponents('bo'))).toEqual({
+      title: 'Your move',
+      body: 'Your match against bo is waiting for you',
+      url: '/match/m0',
+      tag: 'digest',
+    });
+  });
+
+  it.each([
+    [opponents('bo', 'cy'), 'Against bo, cy'],
+    [opponents('bo', 'cy', 'di', 'ed', 'fa'), 'Against bo, cy, di and 2 more'],
+  ])('opens the home page for several matches', (matches, body) => {
+    expect(buildDigestPush(matches)).toMatchObject({
+      title: `${matches.length} matches are waiting for your move`,
+      body,
+      url: '/',
+    });
+  });
+});
+
+describe('getDiscordId', () => {
+  it.each([
+    [null, null],
+    [{ externalAccounts: [] }, null],
+    [
+      {
+        externalAccounts: [
+          { provider: 'oauth_google', externalId: 'g1' },
+          { provider: 'oauth_discord', externalId: 'd1' },
+        ],
+      },
+      'd1',
+    ],
+  ])('reads the Discord account from %o', (account, expected) => {
+    const clerkUser = account && {
+      username: 'ana',
+      primaryEmailAddressId: null,
+      emailAddresses: [],
+      ...account,
+    };
+    expect(getDiscordId(clerkUser)).toBe(expected);
   });
 });
 

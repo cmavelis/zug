@@ -25,6 +25,7 @@ import type { GObject } from '@/game/Game';
 import { store } from '@/store';
 
 import { getNotificationSound } from '@/utils/notificationSound';
+import { useTurnSound } from '@/composables/useTurnSound';
 import {
   startTitleNotification,
   stopTitleNotification,
@@ -262,7 +263,8 @@ const lastTurnSeen = computed(() => {
 
 const extras = ref(false);
 
-// "your turn" sound
+// "your turn" sound, if turned on in Settings
+const { soundEnabled } = useTurnSound();
 getNotificationSound(store.zugUsername).then((notificationSound) => {
   const audio = new Audio(notificationSound);
   audio.volume = 0.75;
@@ -271,7 +273,7 @@ getNotificationSound(store.zugUsername).then((notificationSound) => {
     (newPhase, oldPhase) => {
       if (newPhase !== oldPhase && oldPhase === 'resolution') {
         if (!windowHasFocus.value) {
-          audio.play();
+          if (soundEnabled.value) audio.play().catch(() => {});
           startTitleNotification('Your turn!');
         }
       }

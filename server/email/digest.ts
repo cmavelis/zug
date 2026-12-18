@@ -54,6 +54,13 @@ const escapeHtml = (value: string) =>
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
 
+const matchUrl = (hostUrl: string, id: string) =>
+  `${hostUrl}/match/${encodeURIComponent(id)}`;
+
+// iOS always opens email links in Safari, never in a home-screen web app
+const APP_HINT =
+  'Have zug on your home screen? Open the app there and these matches will be waiting.';
+
 interface DigestEmailInput {
   to: string;
   matches: WaitingMatch[];
@@ -75,7 +82,7 @@ export const buildDigestEmail = ({
       : `zug: ${matches.length} matches are waiting for your move`;
   const links = matches.map(({ id, opponent }) => ({
     opponent,
-    url: `${hostUrl}/match/${encodeURIComponent(id)}`,
+    url: matchUrl(hostUrl, id),
   }));
 
   const htmlItems = links
@@ -86,14 +93,14 @@ export const buildDigestEmail = ({
         )}</a></li>`,
     )
     .join('');
-  const html = `<p>These zug matches are waiting for you:</p><ul>${htmlItems}</ul><p style="font-size:12px;color:#666">You get this daily email because you turned on match reminders. <a href="${escapeHtml(
+  const html = `<p>These zug matches are waiting for you:</p><ul>${htmlItems}</ul><p>${APP_HINT}</p><p style="font-size:12px;color:#666">You get this daily email because you turned on match reminders. <a href="${escapeHtml(
     unsubscribeUrl,
   )}">Unsubscribe</a></p>`;
 
   const textItems = links
     .map(({ opponent, url }) => `- ${opponent}: ${url}`)
     .join('\n');
-  const text = `These zug matches are waiting for you:\n\n${textItems}\n\nUnsubscribe: ${unsubscribeUrl}\n`;
+  const text = `These zug matches are waiting for you:\n\n${textItems}\n\n${APP_HINT}\n\nUnsubscribe: ${unsubscribeUrl}\n`;
 
   return {
     to,
@@ -105,5 +112,38 @@ export const buildDigestEmail = ({
       'List-Unsubscribe': `<${unsubscribeUrl}>`,
       'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
     },
+  };
+};
+
+/** The digest as a Discord message. */
+export const buildDigestText = (matches: WaitingMatch[], hostUrl: string) =>
+  [
+    'These zug matches are waiting for your move:',
+    ...matches.map(
+      ({ id, opponent }) => `- ${opponent}: ${matchUrl(hostUrl, id)}`,
+    ),
+  ].join('\n');
+
+/** The digest as an app notification. One match opens it; more open the home page. */
+export const buildDigestPush = (matches: WaitingMatch[]) => {
+  const [first] = matches;
+  if (matches.length === 1) {
+    return {
+      title: 'Your move',
+      body: `Your match against ${first.opponent} is waiting for you`,
+      url: `/match/${encodeURIComponent(first.id)}`,
+      tag: 'digest',
+    };
+  }
+  const opponents = matches.map((m) => m.opponent);
+  const names =
+    opponents.length > 3
+      ? `${opponents.slice(0, 3).join(', ')} and ${opponents.length - 3} more`
+      : opponents.join(', ');
+  return {
+    title: `${matches.length} matches are waiting for your move`,
+    body: `Against ${names}`,
+    url: '/',
+    tag: 'digest',
   };
 };

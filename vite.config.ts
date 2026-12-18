@@ -37,9 +37,15 @@ export default defineConfig((config) => {
           name: 'zug',
           short_name: 'zug',
           description: 'Sumo meets chess',
+          // same as the id browsers derived from start_url before, so existing installs keep their identity
+          id: '/',
           start_url: '/',
           scope: '/',
           display: 'standalone',
+          // ask Chromium to open in-scope links (e.g. match links in digest emails) in the installed app
+          handle_links: 'preferred',
+          // reuse an open app window instead of stacking a new one per link
+          launch_handler: { client_mode: ['navigate-existing', 'auto'] },
           theme_color: '#f28d67',
           background_color: '#ffffff',
           icons: [

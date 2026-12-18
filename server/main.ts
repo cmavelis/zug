@@ -11,18 +11,33 @@ import cron from 'node-cron';
 import { decodeToken, encodeToken } from './auth';
 import { type EnhancedMatch } from './types';
 import { type LobbyAPI } from 'boardgame.io/dist/types/src/types';
-import { BotMatch, db, dbInitialized, Match, sequelize, User } from './db';
+import {
+  BotMatch,
+  db,
+  dbInitialized,
+  Match,
+  PushSubscription,
+  sequelize,
+  User,
+} from './db';
 import { removeOldMatches } from './db/cleanup';
 import { createClerkClient, verifyToken } from '@clerk/backend';
 import { JwtPayload } from 'jsonwebtoken';
-import { messageDiscordUser } from './discordBot';
+import {
+  discordAvailable,
+  messageDiscordUser,
+  sendDiscordDM,
+} from './discordBot';
 import { getBotMatchRecap } from './botMatchRecap';
 import { generateGuestUsername } from './guestUser';
 import { getPlayersEnteringPlanning } from './notifications';
+import { resolveTurnChannel } from './notificationPreferences';
+import { registerNotificationRoutes } from './notificationRoutes';
 import { forgetMatch, isSeatVisible, reportVisibility } from './presence';
 import {
   getVapidPublicKey,
   isSubscriptionJSON,
+  pushEnabled,
   removeSubscription,
   saveSubscription,
   sendPushToUser,
@@ -31,6 +46,7 @@ import {
 import { getEmailProvider } from './email';
 import { registerEmailRoutes } from './email/routes';
 import { startDailyDigest } from './email/sendDigests';
+import { getDiscordId } from './email/userDigest';
 
 // src/game uses lodash named imports, which only work when loaded as CommonJS
 // TODO: switch to lodash-es
@@ -56,7 +72,14 @@ const ADMIN_DISCORD_ID = '141007914386194432'; // me :)
 
 dbInitialized.then(() => {
   cron.schedule('0 0 0 * * *', removeOldMatches);
-  startDailyDigest({ provider: emailProvider, clerkClient });
+  startDailyDigest({
+    senders: {
+      email: emailProvider,
+      discord: discordAvailable ? sendDiscordDM : null,
+      app: pushEnabled ? sendPushToUser : null,
+    },
+    clerkClient,
+  });
   cron.schedule(
     '0 30 9 * * *',
     async () => {
@@ -71,21 +94,62 @@ dbInitialized.then(() => {
   );
 });
 
-const getDiscordFromClerk = async (clerkUserId: string) => {
-  const clerkUser = await clerkClient.users.getUser(clerkUserId);
-  const discordAccount = clerkUser.externalAccounts.find(
-    (a) => a.provider === 'oauth_discord',
-  );
-
-  return discordAccount && discordAccount.externalId;
-};
+const getDiscordFromClerk = async (clerkUserId: string) =>
+  getDiscordId(await clerkClient.users.getUser(clerkUserId));
 
 interface PlayerNotification {
   discordMessage: string;
   push: PushPayload;
 }
 
-// Send a Discord DM and/or web push notification to a player
+interface NotifiableUser {
+  id: string;
+  name: string;
+  clerkId?: string | null;
+  notifyTurn?: string | null;
+}
+
+// Send to the one channel the user chose for turn notifications
+const notifyUser = async (
+  user: NotifiableUser,
+  notification: PlayerNotification,
+  logContext: string,
+) => {
+  const stored = user.notifyTurn;
+  const hasDevices =
+    (await PushSubscription.count({ where: { UserId: user.id } })) > 0;
+  // Discord is only a candidate if chosen, or as the fallback for users who never chose
+  const discordId =
+    user.clerkId && (stored === 'discord' || (!stored && !hasDevices))
+      ? await getDiscordFromClerk(user.clerkId)
+      : null;
+  const channel = resolveTurnChannel(stored, {
+    hasDevices,
+    discordLinked: Boolean(discordId),
+  });
+
+  if (channel === 'app') {
+    const pushCount = await sendPushToUser(user.id, notification.push);
+    console.debug(
+      pushCount
+        ? `${logContext} push sent to ${user.name} on ${pushCount} device(s)`
+        : `${logContext} push skipped: ${user.name} has no working subscriptions`,
+    );
+  } else if (channel === 'discord' && discordId) {
+    await messageDiscordUser({
+      id: discordId,
+      message: notification.discordMessage,
+    });
+    console.debug(`${logContext} discord message sent to ${user.name}`);
+  } else {
+    console.debug(
+      `${logContext} notification skipped: ${user.name} chose ${channel}${
+        channel === 'discord' ? ' but has no Discord account linked' : ''
+      }`,
+    );
+  }
+};
+
 const notifyPlayer = async (
   playerName: string,
   notification: PlayerNotification,
@@ -101,28 +165,7 @@ const notifyPlayer = async (
       );
       return;
     }
-
-    const pushCount = await sendPushToUser(user.id, notification.push);
-    console.debug(
-      pushCount
-        ? `${logContext} push sent to ${user.name} on ${pushCount} device(s)`
-        : `${logContext} push skipped: ${user.name} has no working subscriptions`,
-    );
-
-    const discordId = user.clerkId && (await getDiscordFromClerk(user.clerkId));
-    if (!discordId) {
-      console.debug(
-        `${logContext} discord skipped: user ${user.name} has no Discord account linked`,
-      );
-      return;
-    }
-
-    await messageDiscordUser({
-      id: discordId,
-      message: notification.discordMessage,
-    });
-
-    console.debug(`${logContext} discord message sent to ${user.name}`);
+    await notifyUser(user, notification, logContext);
   } catch (error) {
     console.error(
       `${logContext} notification failed for ${playerName}:`,
@@ -311,6 +354,12 @@ const server = Server({
 // Build path relative to this file
 const frontEndAppBuildPath = path.resolve(import.meta.dirname, '../dist');
 server.app.use(serve(frontEndAppBuildPath));
+
+registerNotificationRoutes(server.router, {
+  emailProvider,
+  clerkClient,
+  getUserFromAuthHeader,
+});
 
 registerEmailRoutes(server.router, {
   provider: emailProvider,
@@ -679,28 +728,20 @@ server.router.post('/games/:name/:id/poke', koaBody(), async (ctx) => {
   const nowDate = new Date();
 
   if (!lastPoke || nowDate - lastPokeDate > POKE_TIMEOUT) {
-    await sendPushToUser(user.id, {
-      title: 'Your move!',
-      body: 'Your opponent is reminding you to make a move',
-      url: makeMatchURL({ matchID }),
-      tag: `match-${matchID}`,
-    });
-
-    const discordId = user.clerkId && (await getDiscordFromClerk(user.clerkId));
-    if (discordId) {
-      await messageDiscordUser({
-        id: discordId,
-        message: `Your opponent is reminding you to make a move! ${makeMatchURL(
-          {
-            matchID,
-          },
-        )}`,
-      });
-    } else {
-      console.debug(
-        `Poke notification skipped: user ${user.name} has no Discord account linked`,
-      );
-    }
+    const url = makeMatchURL({ matchID });
+    await notifyUser(
+      user,
+      {
+        discordMessage: `Your opponent is reminding you to make a move! ${url}`,
+        push: {
+          title: 'Your move!',
+          body: 'Your opponent is reminding you to make a move',
+          url,
+          tag: `match-${matchID}`,
+        },
+      },
+      'poke',
+    ).catch((error) => console.error(`poke failed for ${user.name}:`, error));
 
     userMatch.lastPoke = sequelize.literal('CURRENT_TIMESTAMP');
     userMatch.save();
