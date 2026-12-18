@@ -54,6 +54,10 @@ const escapeHtml = (value: string) =>
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
 
+// iOS always opens email links in Safari, never in a home-screen web app
+const APP_HINT =
+  'Have zug on your home screen? Open the app there and these matches will be waiting.';
+
 interface DigestEmailInput {
   to: string;
   matches: WaitingMatch[];
@@ -86,14 +90,14 @@ export const buildDigestEmail = ({
         )}</a></li>`,
     )
     .join('');
-  const html = `<p>These zug matches are waiting for you:</p><ul>${htmlItems}</ul><p style="font-size:12px;color:#666">You get this daily email because you turned on match reminders. <a href="${escapeHtml(
+  const html = `<p>These zug matches are waiting for you:</p><ul>${htmlItems}</ul><p>${APP_HINT}</p><p style="font-size:12px;color:#666">You get this daily email because you turned on match reminders. <a href="${escapeHtml(
     unsubscribeUrl,
   )}">Unsubscribe</a></p>`;
 
   const textItems = links
     .map(({ opponent, url }) => `- ${opponent}: ${url}`)
     .join('\n');
-  const text = `These zug matches are waiting for you:\n\n${textItems}\n\nUnsubscribe: ${unsubscribeUrl}\n`;
+  const text = `These zug matches are waiting for you:\n\n${textItems}\n\n${APP_HINT}\n\nUnsubscribe: ${unsubscribeUrl}\n`;
 
   return {
     to,
