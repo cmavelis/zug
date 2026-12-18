@@ -58,7 +58,8 @@ export const PushSubscription = sequelize.define('PushSubscription', {
 User.hasMany(PushSubscription, { onDelete: 'CASCADE' });
 PushSubscription.belongsTo(User);
 
-// a separate table because sync() creates new tables but won't alter User
+// Legacy: digest opt-ins from before NotificationPreference. Only read by
+// migrateEmailPreferences; safe to drop once that has run in production.
 export const EmailPreference = sequelize.define('EmailPreference', {
   UserId: { type: DataTypes.UUID, primaryKey: true },
   digestEnabled: {
@@ -70,6 +71,40 @@ export const EmailPreference = sequelize.define('EmailPreference', {
 });
 User.hasOne(EmailPreference, { foreignKey: 'UserId', onDelete: 'CASCADE' });
 EmailPreference.belongsTo(User, { foreignKey: 'UserId' });
+
+// Where each kind of notification goes; see server/notificationPreferences.ts.
+// A separate table because sync() creates new tables but won't alter User.
+export const NotificationPreference = sequelize.define(
+  'NotificationPreference',
+  {
+    UserId: { type: DataTypes.UUID, primaryKey: true },
+    // null: never chosen, so the old behavior applies (resolveTurnChannel)
+    turn: { type: DataTypes.STRING, allowNull: true },
+    digest: { type: DataTypes.STRING, allowNull: false, defaultValue: 'off' },
+    lastDigestOn: { type: DataTypes.DATEONLY, allowNull: true },
+  },
+);
+User.hasOne(NotificationPreference, {
+  foreignKey: 'UserId',
+  onDelete: 'CASCADE',
+});
+NotificationPreference.belongsTo(User, { foreignKey: 'UserId' });
+
+/** Copies digest opt-ins from EmailPreference. Users who already chose keep their choice. */
+export const migrateEmailPreferences = async () => {
+  const optedIn = await EmailPreference.findAll({
+    where: { digestEnabled: true },
+  });
+  if (!optedIn.length) return;
+  await NotificationPreference.bulkCreate(
+    optedIn.map(({ UserId, lastDigestOn }) => ({
+      UserId,
+      digest: 'email',
+      lastDigestOn,
+    })),
+    { ignoreDuplicates: true },
+  );
+};
 // practice games against the bot run client-side; this just records them.
 // createdAt = started; UserId is null for anonymous players
 export const BotMatch = sequelize.define('BotMatch', {
@@ -92,8 +127,11 @@ Match.belongsToMany(User, { through: UserMatch });
 User.belongsToMany(Match, { through: UserMatch });
 export const dbInitialized = sequelize
   .sync()
-  .then(() => {
+  .then(async () => {
     console.log('All models synced!');
+    await migrateEmailPreferences().catch((error) =>
+      console.error('Could not copy email preferences', error),
+    );
     return true;
   })
   .catch((e) => {

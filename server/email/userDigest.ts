@@ -14,6 +14,7 @@ export interface ClerkEmailUser {
     emailAddress: string;
     verification: { status: string } | null;
   }[];
+  externalAccounts?: { provider: string; externalId: string }[];
 }
 
 export interface ClerkUsers {
@@ -36,17 +37,25 @@ export const getVerifiedEmail = (clerkUser: ClerkEmailUser) => {
     : null;
 };
 
-/** The user's verified address and the matches waiting on their move. */
+export const getDiscordId = (clerkUser: ClerkEmailUser | null) =>
+  clerkUser?.externalAccounts?.find((a) => a.provider === 'oauth_discord')
+    ?.externalId ?? null;
+
+/**
+ * The user's Clerk account (null for guests) and the matches waiting on
+ * their move.
+ */
 export const prepareDigest = async (
   user: DigestUser,
   clerkClient: ClerkUsers,
   now: Date,
 ) => {
-  if (!user.clerkId) return { to: null, matches: [] };
-  const clerkUser = await clerkClient.users.getUser(user.clerkId);
-  const names = [user.name, clerkUser.username].filter(Boolean) as string[];
+  const clerkUser = user.clerkId
+    ? await clerkClient.users.getUser(user.clerkId)
+    : null;
+  const names = [user.name, clerkUser?.username].filter(Boolean) as string[];
   return {
-    to: getVerifiedEmail(clerkUser),
+    clerkUser,
     matches: getWaitingMatches(names, await user.getMatches(), now),
   };
 };
@@ -76,7 +85,8 @@ export const sendTestDigest = async ({
   user: DigestUser;
   now?: Date;
 }) => {
-  const { to, matches } = await prepareDigest(user, clerkClient, now);
+  const { clerkUser, matches } = await prepareDigest(user, clerkClient, now);
+  const to = clerkUser && getVerifiedEmail(clerkUser);
   if (!to) return null;
   const sample = !matches.length;
   const email = buildDigestEmail({

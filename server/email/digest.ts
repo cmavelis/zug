@@ -54,6 +54,9 @@ const escapeHtml = (value: string) =>
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
 
+const matchUrl = (hostUrl: string, id: string) =>
+  `${hostUrl}/match/${encodeURIComponent(id)}`;
+
 // iOS always opens email links in Safari, never in a home-screen web app
 const APP_HINT =
   'Have zug on your home screen? Open the app there and these matches will be waiting.';
@@ -79,7 +82,7 @@ export const buildDigestEmail = ({
       : `zug: ${matches.length} matches are waiting for your move`;
   const links = matches.map(({ id, opponent }) => ({
     opponent,
-    url: `${hostUrl}/match/${encodeURIComponent(id)}`,
+    url: matchUrl(hostUrl, id),
   }));
 
   const htmlItems = links
@@ -109,5 +112,38 @@ export const buildDigestEmail = ({
       'List-Unsubscribe': `<${unsubscribeUrl}>`,
       'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
     },
+  };
+};
+
+/** The digest as a Discord message. */
+export const buildDigestText = (matches: WaitingMatch[], hostUrl: string) =>
+  [
+    'These zug matches are waiting for your move:',
+    ...matches.map(
+      ({ id, opponent }) => `- ${opponent}: ${matchUrl(hostUrl, id)}`,
+    ),
+  ].join('\n');
+
+/** The digest as an app notification. One match opens it; more open the home page. */
+export const buildDigestPush = (matches: WaitingMatch[]) => {
+  const [first] = matches;
+  if (matches.length === 1) {
+    return {
+      title: 'Your move',
+      body: `Your match against ${first.opponent} is waiting for you`,
+      url: `/match/${encodeURIComponent(first.id)}`,
+      tag: 'digest',
+    };
+  }
+  const opponents = matches.map((m) => m.opponent);
+  const names =
+    opponents.length > 3
+      ? `${opponents.slice(0, 3).join(', ')} and ${opponents.length - 3} more`
+      : opponents.join(', ');
+  return {
+    title: `${matches.length} matches are waiting for your move`,
+    body: `Against ${names}`,
+    url: '/',
+    tag: 'digest',
   };
 };

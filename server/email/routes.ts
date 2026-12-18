@@ -1,13 +1,7 @@
-import { koaBody } from 'koa-body';
-
-import { EmailPreference } from '../db';
+import { NotificationPreference } from '../db';
 import { EmailQuotaError, type EmailProvider } from './types';
 import { readUnsubscribeToken } from './unsubscribe';
-import {
-  getVerifiedEmail,
-  sendTestDigest,
-  type ClerkUsers,
-} from './userDigest';
+import { sendTestDigest, type ClerkUsers } from './userDigest';
 
 interface EmailRouteDeps {
   provider: EmailProvider | null;
@@ -27,41 +21,6 @@ export const registerEmailRoutes = (
   { provider, clerkClient, getUserFromAuthHeader, hostUrl }: EmailRouteDeps,
 ) => {
   const lastTestSent = new Map<string, number>();
-
-  const getAddress = async (user: { clerkId?: string | null }) =>
-    user.clerkId
-      ? getVerifiedEmail(await clerkClient.users.getUser(user.clerkId))
-      : null;
-
-  router.get('/api/email/preferences', async (ctx: any) => {
-    const user = await getUserFromAuthHeader(ctx.request.headers.authorization);
-    if (!user) ctx.throw(401, 'Invalid authentication token');
-
-    const preference = await EmailPreference.findByPk(user.id);
-    ctx.body = {
-      available: Boolean(provider),
-      digestEnabled: Boolean(preference?.digestEnabled),
-      email: await getAddress(user),
-    };
-  });
-
-  router.put('/api/email/preferences', koaBody(), async (ctx: any) => {
-    const user = await getUserFromAuthHeader(ctx.request.headers.authorization);
-    if (!user) ctx.throw(401, 'Invalid authentication token');
-    if (!provider) ctx.throw(503, 'Email is not available');
-
-    const { digestEnabled } = ctx.request.body;
-    if (typeof digestEnabled !== 'boolean') {
-      ctx.throw(400, 'digestEnabled must be a boolean');
-    }
-    const email = await getAddress(user);
-    if (digestEnabled && !email) {
-      ctx.throw(400, 'A verified email address is required');
-    }
-
-    await EmailPreference.upsert({ UserId: user.id, digestEnabled });
-    ctx.body = { available: true, digestEnabled, email };
-  });
 
   // Sends the caller their digest now, so they don't have to wait for the
   // daily run. Doesn't count as today's digest.
@@ -122,9 +81,9 @@ export const registerEmailRoutes = (
       ctx.body = page('This unsubscribe link is not valid.');
       return;
     }
-    await EmailPreference.update(
-      { digestEnabled: false },
-      { where: { UserId: userId } },
+    await NotificationPreference.update(
+      { digest: 'off' },
+      { where: { UserId: userId, digest: 'email' } },
     );
     ctx.body = page('You are unsubscribed from daily zug match emails.');
   });
