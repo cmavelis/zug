@@ -16,7 +16,6 @@ import {
   db,
   dbInitialized,
   Match,
-  NotificationPreference,
   PushSubscription,
   sequelize,
   User,
@@ -107,6 +106,7 @@ interface NotifiableUser {
   id: string;
   name: string;
   clerkId?: string | null;
+  notifyTurn?: string | null;
 }
 
 // Send to the one channel the user chose for turn notifications
@@ -115,7 +115,7 @@ const notifyUser = async (
   notification: PlayerNotification,
   logContext: string,
 ) => {
-  const stored = (await NotificationPreference.findByPk(user.id))?.turn;
+  const stored = user.notifyTurn;
   const hasDevices =
     (await PushSubscription.count({ where: { UserId: user.id } })) > 0;
   // Discord is only a candidate if chosen, or as the fallback for users who never chose

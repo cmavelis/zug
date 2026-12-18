@@ -1,6 +1,6 @@
 import { koaBody } from 'koa-body';
 
-import { NotificationPreference, PushSubscription } from './db';
+import { PushSubscription } from './db';
 import {
   discordAvailable,
   discordInviteUrl,
@@ -21,6 +21,11 @@ import {
 } from './notificationPreferences';
 import { pushEnabled } from './push';
 
+const COLUMNS: Record<Slot, string> = {
+  turn: 'notifyTurn',
+  digest: 'notifyDigest',
+};
+
 interface NotificationRouteDeps {
   emailProvider: EmailProvider | null;
   clerkClient: ClerkUsers;
@@ -30,6 +35,8 @@ interface NotificationRouteDeps {
 interface PreferenceUser {
   id: string;
   clerkId?: string | null;
+  notifyTurn?: string | null;
+  notifyDigest?: string | null;
 }
 
 export const createPreferenceReader = ({
@@ -64,14 +71,13 @@ export const createPreferenceReader = ({
 
   const describe = async (user: PreferenceUser, channels?: ChannelStatus) => {
     const status = channels ?? (await getChannelStatus(user));
-    const preference = await NotificationPreference.findByPk(user.id);
     return {
       account: Boolean(user.clerkId),
-      turn: resolveTurnChannel(preference?.turn, {
+      turn: resolveTurnChannel(user.notifyTurn, {
         hasDevices: status.app.devices > 0,
         discordLinked: status.discord.linked,
       }),
-      digest: resolveDigestChannel(preference?.digest),
+      digest: resolveDigestChannel(user.notifyDigest),
       channels: status,
     };
   };
@@ -106,11 +112,8 @@ export const registerNotificationRoutes = (
       if (error) ctx.throw(400, error);
     }
 
-    const [preference] = await NotificationPreference.findOrCreate({
-      where: { UserId: user.id },
-    });
-    await preference.update(
-      Object.fromEntries(slots.map((slot) => [slot, body[slot]])),
+    await user.update(
+      Object.fromEntries(slots.map((slot) => [COLUMNS[slot], body[slot]])),
     );
     ctx.body = await describe(user, channels);
   });

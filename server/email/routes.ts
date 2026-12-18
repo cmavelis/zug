@@ -1,4 +1,4 @@
-import { NotificationPreference } from '../db';
+import { User } from '../db';
 import { EmailQuotaError, type EmailProvider } from './types';
 import { readUnsubscribeToken } from './unsubscribe';
 import { sendTestDigest, type ClerkUsers } from './userDigest';
@@ -81,9 +81,9 @@ export const registerEmailRoutes = (
       ctx.body = page('This unsubscribe link is not valid.');
       return;
     }
-    await NotificationPreference.update(
-      { digest: 'off' },
-      { where: { UserId: userId, digest: 'email' } },
+    await User.update(
+      { notifyDigest: 'off' },
+      { where: { id: userId, notifyDigest: 'email' } },
     );
     ctx.body = page('You are unsubscribed from daily zug match emails.');
   });

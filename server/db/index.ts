@@ -1,8 +1,7 @@
 import { DataTypes, Sequelize } from 'sequelize';
+import { DATABASE_URL } from './databaseUrl';
+import { runMigrations } from './migrate';
 import { ObservablePostgresStore } from './observableStore';
-
-const DATABASE_URL: string =
-  process.env.DATABASE_PRIVATE_URL || process.env.DATABASE_URL;
 
 export const sequelize = new Sequelize(DATABASE_URL, {
   dialect: 'postgres',
@@ -24,6 +23,16 @@ export const User = sequelize.define('User', {
   name: { type: DataTypes.STRING, allowNull: false, unique: true },
   clerkId: { type: DataTypes.STRING, unique: true, allowNull: true },
   isGuest: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
+  // Where each kind of notification goes; see server/notificationPreferences.ts.
+  // Columns added after launch need a migration too: server/db/migrations.
+  // null: never chosen, so resolveTurnChannel picks
+  notifyTurn: { type: DataTypes.STRING, allowNull: true },
+  notifyDigest: {
+    type: DataTypes.STRING,
+    allowNull: false,
+    defaultValue: 'off',
+  },
+  lastDigestOn: { type: DataTypes.DATEONLY, allowNull: true },
 });
 
 export const UserMatch = sequelize.define('UserMatch', {
@@ -58,53 +67,6 @@ export const PushSubscription = sequelize.define('PushSubscription', {
 User.hasMany(PushSubscription, { onDelete: 'CASCADE' });
 PushSubscription.belongsTo(User);
 
-// Legacy: digest opt-ins from before NotificationPreference. Only read by
-// migrateEmailPreferences; safe to drop once that has run in production.
-export const EmailPreference = sequelize.define('EmailPreference', {
-  UserId: { type: DataTypes.UUID, primaryKey: true },
-  digestEnabled: {
-    type: DataTypes.BOOLEAN,
-    allowNull: false,
-    defaultValue: false,
-  },
-  lastDigestOn: { type: DataTypes.DATEONLY, allowNull: true },
-});
-User.hasOne(EmailPreference, { foreignKey: 'UserId', onDelete: 'CASCADE' });
-EmailPreference.belongsTo(User, { foreignKey: 'UserId' });
-
-// Where each kind of notification goes; see server/notificationPreferences.ts.
-// A separate table because sync() creates new tables but won't alter User.
-export const NotificationPreference = sequelize.define(
-  'NotificationPreference',
-  {
-    UserId: { type: DataTypes.UUID, primaryKey: true },
-    // null: never chosen, so the old behavior applies (resolveTurnChannel)
-    turn: { type: DataTypes.STRING, allowNull: true },
-    digest: { type: DataTypes.STRING, allowNull: false, defaultValue: 'off' },
-    lastDigestOn: { type: DataTypes.DATEONLY, allowNull: true },
-  },
-);
-User.hasOne(NotificationPreference, {
-  foreignKey: 'UserId',
-  onDelete: 'CASCADE',
-});
-NotificationPreference.belongsTo(User, { foreignKey: 'UserId' });
-
-/** Copies digest opt-ins from EmailPreference. Users who already chose keep their choice. */
-export const migrateEmailPreferences = async () => {
-  const optedIn = await EmailPreference.findAll({
-    where: { digestEnabled: true },
-  });
-  if (!optedIn.length) return;
-  await NotificationPreference.bulkCreate(
-    optedIn.map(({ UserId, lastDigestOn }) => ({
-      UserId,
-      digest: 'email',
-      lastDigestOn,
-    })),
-    { ignoreDuplicates: true },
-  );
-};
 // practice games against the bot run client-side; this just records them.
 // createdAt = started; UserId is null for anonymous players
 export const BotMatch = sequelize.define('BotMatch', {
@@ -129,9 +91,7 @@ export const dbInitialized = sequelize
   .sync()
   .then(async () => {
     console.log('All models synced!');
-    await migrateEmailPreferences().catch((error) =>
-      console.error('Could not copy email preferences', error),
-    );
+    await runMigrations(sequelize);
     return true;
   })
   .catch((e) => {

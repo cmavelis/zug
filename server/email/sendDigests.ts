@@ -2,7 +2,7 @@ import { DateTime } from 'luxon';
 import cron from 'node-cron';
 import { Op } from 'sequelize';
 
-import { NotificationPreference, User } from '../db';
+import { User } from '../db';
 import type { PushPayload } from '../push';
 import {
   buildDigestEmail,
@@ -26,12 +26,12 @@ const PAUSE_BETWEEN_SENDS_MS = 250;
 
 // Marks today's digest as sent first, so overlapping runs can't double-send
 const claimToday = async (userId: string, today: string) => {
-  const [claimed] = await NotificationPreference.update(
+  const [claimed] = await User.update(
     { lastDigestOn: today },
     {
       where: {
-        UserId: userId,
-        digest: { [Op.ne]: 'off' },
+        id: userId,
+        notifyDigest: { [Op.ne]: 'off' },
         lastDigestOn: { [Op.or]: [null, { [Op.lt]: today }] },
       },
     },
@@ -108,15 +108,13 @@ export const sendDigests = async ({
   pauseMs = PAUSE_BETWEEN_SENDS_MS,
 }: SendDigestsOptions) => {
   const today = DateTime.fromJSDate(now, { zone: 'utc' }).toISODate() as string;
-  const preferences = await NotificationPreference.findAll({
-    where: { digest: { [Op.in]: ['email', 'discord', 'app'] } },
-    include: [User],
+  const users = await User.findAll({
+    where: { notifyDigest: { [Op.in]: ['email', 'discord', 'app'] } },
   });
   const summary = { sent: 0, skipped: 0, failed: 0 };
 
-  for (const preference of preferences) {
-    const user = preference.User;
-    const channel = preference.digest as 'email' | 'discord' | 'app';
+  for (const user of users) {
+    const channel = user.notifyDigest as 'email' | 'discord' | 'app';
     let claimed = false;
     try {
       const { clerkUser, matches } = await prepareDigest(
@@ -148,9 +146,9 @@ export const sendDigests = async ({
     } catch (error) {
       summary.failed++;
       if (claimed) {
-        await NotificationPreference.update(
-          { lastDigestOn: preference.lastDigestOn },
-          { where: { UserId: user.id } },
+        await User.update(
+          { lastDigestOn: user.lastDigestOn },
+          { where: { id: user.id } },
         ).catch(console.error);
       }
       if (error instanceof EmailQuotaError) {
