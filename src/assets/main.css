@@ -16,7 +16,17 @@
 
 @media (max-width: 500px) {
   #app {
-    padding: 0;
+    padding: 1rem;
+  }
+}
+
+/*
+ * Installed PWA: iOS 26 draws a blur/fade "scroll edge effect" just below the
+ * status bar, so push the header down out of it.
+ */
+@media (display-mode: standalone) and (max-width: 500px) {
+  #app {
+    padding-top: 1.5rem;
   }
 }
 
