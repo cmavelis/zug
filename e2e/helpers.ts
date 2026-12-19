@@ -170,5 +170,86 @@ export const placePiece = async (
   await clickSquare(page, target.x, target.y);
 };
 
+// --- turn one ------------------------------------------------------------------
+
+// Turn 1 orders from the starting board, used by the match and practice
+// specs. Starting rows: player 1's pieces have IDs 0-3 at y=0, player 2's 4-7 at
+// y=3. Each piece gets a different action; "forward" is +y for player 1.
+export const TURN_ONE_ORDERS: Record<
+  0 | 1,
+  { id: number; action: Action; target: { x: number; y: number } }[]
+> = {
+  0: [
+    { id: 0, action: 'Move straight', target: { x: 0, y: 1 } },
+    { id: 1, action: 'Move diagonal', target: { x: 2, y: 1 } },
+    { id: 2, action: 'Push straight', target: { x: 3, y: 0 } },
+    { id: 3, action: 'Push diagonal', target: { x: 2, y: 1 } },
+  ],
+  1: [
+    { id: 4, action: 'Move straight', target: { x: 0, y: 2 } },
+    { id: 5, action: 'Move diagonal', target: { x: 2, y: 2 } },
+    { id: 6, action: 'Push straight', target: { x: 3, y: 3 } },
+    { id: 7, action: 'Push diagonal', target: { x: 2, y: 2 } },
+  ],
+};
+
 export const endTurnButton = (page: Page) =>
   page.getByRole('button', { name: 'END TURN' });
+
+// --- history controls (below the board) --------------------------------------
+
+export const historyControls = (page: Page) => {
+  const root = page.locator('.history-controls');
+  return {
+    label: root.locator('.history-label'),
+    back: root.getByRole('button', { name: 'Back one step' }),
+    forward: root.getByRole('button', { name: 'Forward one step' }),
+    replay: root.getByRole('button', { name: 'Replay last turn' }),
+    current: root.getByRole('button', { name: 'Go to current turn' }),
+  };
+};
+
+/** The number of steps in the turn shown, read from "Turn n, step x/y". */
+export const historyStepCount = async (page: Page) => {
+  const text = await historyControls(page).label.textContent();
+  const match = text?.match(/step \d+\/(\d+)/);
+  if (!match) throw new Error(`no step count in "${text}"`);
+  return Number(match[1]);
+};
+
+/**
+ * After turn 1 resolves, step through it with the history controls, replay
+ * it, and jump back to the turn being planned. The practice page and a
+ * regular match share these controls, so both should pass the same way.
+ */
+export const checkHistoryControlsAfterTurnOne = async (page: Page) => {
+  const history = historyControls(page);
+  await history.label.scrollIntoViewIfNeeded();
+
+  // a resolved turn waits at its first step, replay highlighted until watched
+  await expect(history.label).toHaveText(/^Turn 1, step 1\/\d+$/);
+  await expect(history.replay).toHaveClass(/unseen/);
+  await expect(history.back).toBeDisabled();
+  await expect(history.current).toBeEnabled();
+  const steps = await historyStepCount(page);
+
+  await history.forward.click();
+  await expect(history.label).toHaveText(`Turn 1, step 2/${steps}`);
+  await history.back.click();
+  await expect(history.label).toHaveText(`Turn 1, step 1/${steps}`);
+
+  // the replay plays the turn through (800 ms a step) to the turn being planned
+  await history.replay.click();
+  await expect(history.label).toHaveText('Current turn', {
+    timeout: steps * 800 + 10_000,
+  });
+  await expect(history.replay).not.toHaveClass(/unseen/);
+  await expect(history.forward).toBeDisabled();
+  await expect(history.current).toBeDisabled();
+
+  // back from the current turn lands on the last turn's final step
+  await history.back.click();
+  await expect(history.label).toHaveText(`Turn 1, step ${steps}/${steps}`);
+  await history.current.click();
+  await expect(history.label).toHaveText('Current turn');
+};

@@ -4,8 +4,9 @@
  * plan a turn through the board UI, and the turn resolves on the server.
  */
 import {
-  type Action,
+  TURN_ONE_ORDERS,
   boardPieces,
+  checkHistoryControlsAfterTurnOne,
   endTurnButton,
   expect,
   giveOrder,
@@ -14,26 +15,6 @@ import {
   test,
 } from './helpers';
 import { DEFAULT_ZUG_CONFIG } from '../src/game/zugzwang/config';
-
-// Starting rows: player 1's pieces have IDs 0-3 at y=0, player 2's 4-7 at
-// y=3. Each piece gets a different action; "forward" is +y for player 1.
-const turnOneOrders: Record<
-  0 | 1,
-  { id: number; action: Action; target: { x: number; y: number } }[]
-> = {
-  0: [
-    { id: 0, action: 'Move straight', target: { x: 0, y: 1 } },
-    { id: 1, action: 'Move diagonal', target: { x: 2, y: 1 } },
-    { id: 2, action: 'Push straight', target: { x: 3, y: 0 } },
-    { id: 3, action: 'Push diagonal', target: { x: 2, y: 1 } },
-  ],
-  1: [
-    { id: 4, action: 'Move straight', target: { x: 0, y: 2 } },
-    { id: 5, action: 'Move diagonal', target: { x: 2, y: 2 } },
-    { id: 6, action: 'Push straight', target: { x: 3, y: 3 } },
-    { id: 7, action: 'Push diagonal', target: { x: 2, y: 2 } },
-  ],
-};
 
 test('two guests can create, join and play a turn', async ({
   page: playerOne,
@@ -64,7 +45,7 @@ test('two guests can create, join and play a turn', async ({
     [0, playerOne],
     [1, playerTwo],
   ] as const) {
-    for (const { id, action, target } of turnOneOrders[player]) {
+    for (const { id, action, target } of TURN_ONE_ORDERS[player]) {
       await giveOrder(page, pieceByID(page, id), action, target);
     }
     await expect(endTurnButton(page)).toBeEnabled();
@@ -77,12 +58,11 @@ test('two guests can create, join and play a turn', async ({
 
   await endTurnButton(playerTwo).click();
 
-  // turn 1 resolves; each player watches it, then plans turn 2
+  // turn 1 resolves; each player watches it with the history controls,
+  // whose highlighted replay button stands in for the old GO! button
   for (const page of [playerOne, playerTwo]) {
-    const go = page.getByRole('button', { name: 'GO!' });
-    await expect(go).toBeVisible();
-    await go.click();
-    await expect(go).toBeHidden();
+    await checkHistoryControlsAfterTurnOne(page);
+    await expect(page.getByRole('button', { name: 'GO!' })).toHaveCount(0);
     await expect(endTurnButton(page)).toBeDisabled();
 
     await page.getByText('Show extras').click();

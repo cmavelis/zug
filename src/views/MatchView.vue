@@ -34,6 +34,7 @@ import MatchInvite from '@/components/MatchInvite.vue';
 import { useMatch } from '@/composables/useMatch';
 import { getServerURL } from '@/utils';
 import ButtonStepper from '@/components/ButtonStepper.vue';
+import HistoryControls from '@/components/HistoryControls.vue';
 import { useMatchLink } from '@/composables/useMatchLink';
 import { BoardDisplay } from '@/components/BoardDisplay';
 import { useClerkUser } from '@/composables/useClerkUser';
@@ -128,6 +129,8 @@ const {
   isActiveTurn,
   historyTurn,
   historyTurnStep,
+  turnStepCount,
+  finalTurnWatched,
   animateTurn,
   incrementHistoryStep,
   incrementHistoryTurn,
@@ -255,11 +258,13 @@ const opponentWaiting = computed(() => {
 });
 
 const lastTurnSeen = computed(() => {
+  if (finalTurnWatched.value) return true;
   if (gameState.G.players && playerID.value !== null) {
     return gameState.G.players[playerID.value].seenLatestTurn;
   }
   return true;
 });
+const hasHistory = computed(() => (gameState.G.history?.length ?? 0) > 0);
 
 const extras = ref(false);
 
@@ -329,9 +334,6 @@ getNotificationSound(store.zugUsername).then((notificationSound) => {
         <span>Waiting for opponent to finish turn...</span>
         <button @click="handlePoke">poke?</button>
       </span>
-      <span v-else-if="!winner && !lastTurnSeen" class="info-message">
-        <Button @click="replayLastTurn()" label="GO!" />
-      </span>
       <p v-else-if="opponentWaiting" class="info-message">
         Your opponent is waiting for you to finish...
       </p>
@@ -355,7 +357,21 @@ getNotificationSound(store.zugUsername).then((notificationSound) => {
       :isActiveTurn="isActiveTurn"
     />
 
-    <div class="flex justify-center items-center">
+    <HistoryControls
+      :historyTurn="historyTurn"
+      :historyTurnStep="historyTurnStep"
+      :turnStepCount="turnStepCount"
+      :isActiveTurn="isActiveTurn"
+      :gameOver="Boolean(gameState.ctx.gameover)"
+      :hasHistory="hasHistory"
+      :lastTurnSeen="lastTurnSeen"
+      @back="decrementHistoryStep()"
+      @forward="incrementHistoryStep()"
+      @replay="replayLastTurn()"
+      @current="setHistoryLastTurn()"
+    />
+
+    <div class="extras-toggle flex justify-center items-center">
       <ToggleButton
         v-model="extras"
         size="small"
@@ -493,6 +509,10 @@ main {
   gap: 0.5rem;
   justify-content: center;
   align-items: center;
+}
+
+.extras-toggle {
+  margin-top: 0.75rem;
 }
 
 .history-stepper-row {

@@ -78,10 +78,14 @@ export function useMatchHistory({
       incrementHistoryStep();
     }
   }
+  // the game can't record a turn as seen once it's over, so track the final one
+  const finalTurnWatched = ref(false);
   function replayLastTurn(
     animateTurnArgs: Omit<AnimateTurnArgs, 'startTurn'> = {},
   ) {
-    if (!gameState.ctx.gameover) {
+    if (gameState.ctx.gameover) {
+      finalTurnWatched.value = true;
+    } else {
       matchClientOne.client.moves.markTurnSeen();
     }
     setHistoryTurn(gameState.G.history.length);
@@ -157,6 +161,7 @@ export function useMatchHistory({
     historyTurn,
     historyTurnStep,
     turnStepCount,
+    finalTurnWatched,
     animateTurn,
     incrementHistoryStep,
     incrementHistoryTurn,
