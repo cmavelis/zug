@@ -2,34 +2,39 @@
 import { computed } from 'vue';
 import Button from 'primevue/button';
 import ButtonStepper from '@/components/ButtonStepper.vue';
+import type { MatchHistory } from '@/composables/useMatchHistory';
+import type { ReactiveGameState } from '@/views/MatchView.vue';
 
 const props = defineProps<{
-  historyTurn: number;
-  historyTurnStep: number;
-  turnStepCount: number;
-  isActiveTurn: boolean;
-  gameOver: boolean;
-  hasHistory: boolean;
-  // highlights the replay button until the latest turn has been watched
-  lastTurnSeen: boolean;
-}>();
-const emit = defineEmits<{
-  (e: 'back'): void;
-  (e: 'forward'): void;
-  (e: 'replay'): void;
-  (e: 'current'): void;
+  history: MatchHistory;
+  // the live game, not the frame being shown
+  gameState: ReactiveGameState;
+  // whose "seen the latest turn" flag drives the replay highlight; null for
+  // spectators, who get no highlight
+  playerID: number | null;
 }>();
 
+// the history object's refs aren't unwrapped in the template
+const turn = computed(() => props.history.historyTurn.value);
+const step = computed(() => props.history.historyTurnStep.value);
+const isActiveTurn = computed(() => props.history.isActiveTurn.value);
+
+const hasHistory = computed(() => (props.gameState.G.history?.length ?? 0) > 0);
 const label = computed(() => {
-  if (!props.isActiveTurn) {
-    return `Turn ${props.historyTurn}, step ${props.historyTurnStep}/${props.turnStepCount}`;
+  if (!isActiveTurn.value) {
+    return `Turn ${turn.value}, step ${step.value}/${props.history.turnStepCount.value}`;
   }
-  return props.gameOver ? 'End of game' : 'Current turn';
+  return props.gameState.ctx.gameover ? 'End of game' : 'Current turn';
 });
 const atStart = computed(
-  () =>
-    !props.hasHistory || (props.historyTurn <= 1 && props.historyTurnStep <= 1),
+  () => !hasHistory.value || (turn.value <= 1 && step.value <= 1),
 );
+const lastTurnSeen = computed(() => {
+  if (props.history.finalTurnWatched.value || props.playerID === null) {
+    return true;
+  }
+  return props.gameState.G.players?.[props.playerID]?.seenLatestTurn ?? true;
+});
 </script>
 
 <template>
@@ -40,7 +45,7 @@ const atStart = computed(
         icon="pi pi-caret-left"
         aria-label="Back one step"
         :disabled="atStart"
-        @click="emit('back')"
+        @click="history.decrementHistoryStep()"
       />
       <Button
         label="Replay last turn"
@@ -49,19 +54,19 @@ const atStart = computed(
         :outlined="lastTurnSeen"
         :class="{ unseen: !lastTurnSeen }"
         :disabled="!hasHistory"
-        @click="emit('replay')"
+        @click="history.replayLastTurn()"
       />
       <ButtonStepper
         icon="pi pi-caret-right"
         aria-label="Forward one step"
         :disabled="isActiveTurn"
-        @click="emit('forward')"
+        @click="history.incrementHistoryStep()"
       />
       <ButtonStepper
         icon="pi pi-fast-forward"
         aria-label="Go to current turn"
         :disabled="isActiveTurn"
-        @click="emit('current')"
+        @click="history.setHistoryLastTurn()"
       />
     </div>
   </div>

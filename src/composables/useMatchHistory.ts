@@ -22,6 +22,8 @@ interface AnimateTurnArgs {
   speedInMs?: number;
 }
 
+export type MatchHistory = ReturnType<typeof useMatchHistory>;
+
 export function useMatchHistory({
   gameState,
   route,

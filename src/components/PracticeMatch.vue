@@ -39,24 +39,12 @@ const bot = useZugClient(String(botID) as '0' | '1', practiceGame, matchID);
 const { thinking } = usePracticeBot(bot, toRef(props, 'level'));
 
 const { gameState } = human;
-const {
-  boardState,
-  isActiveTurn,
-  historyTurn,
-  historyTurnStep,
-  turnStepCount,
-  finalTurnWatched,
-  incrementHistoryStep,
-  decrementHistoryStep,
-  setHistoryLastTurn,
-  replayLastTurn,
-} = useMatchHistory({
+const history = useMatchHistory({
   gameState,
   matchClientOne: human,
   showScoringAtGameOver: true,
 });
-
-const hasHistory = computed(() => (gameState.G.history?.length ?? 0) > 0);
+const { boardState, isActiveTurn } = history;
 
 const humanScore = computed(() => gameState.G.score?.[humanID]);
 const botScore = computed(() => gameState.G.score?.[botID]);
@@ -76,11 +64,6 @@ useBotMatchTracking({
     () => gameState.G.score && { 0: humanScore.value, 1: botScore.value },
   ),
 });
-const lastTurnSeen = computed(
-  () =>
-    finalTurnWatched.value ||
-    (gameState.G.players?.[humanID]?.seenLatestTurn ?? true),
-);
 const botDone = computed(
   () => gameState.ctx.activePlayers?.[botID] === 'resolution',
 );
@@ -130,17 +113,9 @@ const botDone = computed(
     />
 
     <HistoryControls
-      :historyTurn="historyTurn"
-      :historyTurnStep="historyTurnStep"
-      :turnStepCount="turnStepCount"
-      :isActiveTurn="isActiveTurn"
-      :gameOver="result !== undefined"
-      :hasHistory="hasHistory"
-      :lastTurnSeen="lastTurnSeen"
-      @back="decrementHistoryStep()"
-      @forward="incrementHistoryStep()"
-      @replay="replayLastTurn()"
-      @current="setHistoryLastTurn()"
+      :history="history"
+      :gameState="gameState"
+      :playerID="humanID"
     />
   </div>
 </template>

@@ -123,14 +123,13 @@ const updateGameState = (state: ClientState<{ G: GObject; ctx: Ctx }>) => {
 };
 matchClientOne.client.subscribe(updateGameState);
 
+const history = useMatchHistory({ gameState, route, matchClientOne });
 const {
   boardState,
   gameLastTurn,
   isActiveTurn,
   historyTurn,
   historyTurnStep,
-  turnStepCount,
-  finalTurnWatched,
   animateTurn,
   incrementHistoryStep,
   incrementHistoryTurn,
@@ -139,7 +138,7 @@ const {
   setHistoryStep,
   setHistoryLastTurn,
   replayLastTurn,
-} = useMatchHistory({ gameState, route, matchClientOne });
+} = history;
 
 const { assignPlayer, credentialStatus } = useMatchCredentials({
   matchID,
@@ -257,15 +256,6 @@ const opponentWaiting = computed(() => {
   return gameState.ctx.activePlayers[opponentPlayerID] === 'resolution';
 });
 
-const lastTurnSeen = computed(() => {
-  if (finalTurnWatched.value) return true;
-  if (gameState.G.players && playerID.value !== null) {
-    return gameState.G.players[playerID.value].seenLatestTurn;
-  }
-  return true;
-});
-const hasHistory = computed(() => (gameState.G.history?.length ?? 0) > 0);
-
 const extras = ref(false);
 
 // "your turn" sound, if turned on in Settings
@@ -358,17 +348,9 @@ getNotificationSound(store.zugUsername).then((notificationSound) => {
     />
 
     <HistoryControls
-      :historyTurn="historyTurn"
-      :historyTurnStep="historyTurnStep"
-      :turnStepCount="turnStepCount"
-      :isActiveTurn="isActiveTurn"
-      :gameOver="Boolean(gameState.ctx.gameover)"
-      :hasHistory="hasHistory"
-      :lastTurnSeen="lastTurnSeen"
-      @back="decrementHistoryStep()"
-      @forward="incrementHistoryStep()"
-      @replay="replayLastTurn()"
-      @current="setHistoryLastTurn()"
+      :history="history"
+      :gameState="gameState"
+      :playerID="playerID"
     />
 
     <div class="extras-toggle flex justify-center items-center">
