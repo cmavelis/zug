@@ -1,11 +1,12 @@
 import { DEFAULT_ZUG_CONFIG } from '@/game/zugzwang/config';
 import { createPiece } from '@/game/pieces';
 import {
+  canUseFairStartingBoard,
   getConditionalStartingBoard,
+  getFairStartingBoard,
   hasFirstTurnScore,
 } from '@/game/setup/util';
-import { isEqual, negate, random, shuffle } from 'lodash';
-import fairBoards from '@/game/setup/fair-boards.json';
+import { negate, shuffle } from 'lodash';
 import type { GameSetupData, GObject } from '@/game/Game';
 import {
   getPiecesFromNotation,
@@ -122,12 +123,13 @@ export const gameSetup = (
         negate(hasFirstTurnScore),
       );
     } else if (
-      useFairStartingBoard && // NOTE: this option is only configured for 2345 start
-      isEqual(piecePriorityOptions, DEFAULT_ZUG_CONFIG.piecePriorityOptions)
+      useFairStartingBoard &&
+      startingPiecePriorities &&
+      canUseFairStartingBoard(startingPiecePriorities)
     ) {
-      const startingBoard = fairBoards[random(0, fairBoards.length)];
-      p1PiecePriorities = startingBoard[0];
-      p2PiecePriorities = startingBoard[1];
+      [p1PiecePriorities, p2PiecePriorities] = getFairStartingBoard(
+        startingPiecePriorities,
+      );
     } else {
       p1PiecePriorities = shuffle(startingPiecePriorities);
       p2PiecePriorities = shuffle(startingPiecePriorities);

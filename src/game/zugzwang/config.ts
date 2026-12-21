@@ -25,7 +25,7 @@ export const DEFAULT_ZUG_CONFIG: ZugConfig = {
   piecePriorityDuplicates: false,
   startingPiecePriorities: [1, 2, 3, 4],
   piecePushRestrictions: null,
-  useFairStartingBoard: 'no-first-turn-score',
+  useFairStartingBoard: true,
   placePriorityAssignment: { beforeTurn: true },
   expectedNumberOrders: {
     0: 4,
@@ -41,7 +41,6 @@ export const ADVANCED_ZUG_CONFIG: ZugConfig = {
   ...DEFAULT_ZUG_CONFIG,
   piecePriorityOptions: [1, 2, 3, 4, 5, 6],
   startingPiecePriorities: [2, 3, 4, 5],
-  useFairStartingBoard: true,
   piecePushRestrictions: { add: 2 },
 };
 
