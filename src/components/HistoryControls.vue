@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import Button from 'primevue/button';
-import ButtonStepper from '@/components/ButtonStepper.vue';
 import type { MatchHistory } from '@/composables/useMatchHistory';
 import type { ReactiveGameState } from '@/views/MatchView.vue';
 
@@ -29,6 +28,14 @@ const label = computed(() => {
 const atStart = computed(
   () => !hasHistory.value || (turn.value <= 1 && step.value <= 1),
 );
+// icon above a short label (PrimeVue's vertical button)
+const buttonProps = {
+  size: 'small',
+  outlined: true,
+  iconPos: 'top',
+  class: 'history-button',
+} as const;
+
 const lastTurnSeen = computed(() => {
   if (props.history.finalTurnWatched.value || props.playerID === null) {
     return true;
@@ -40,35 +47,47 @@ const lastTurnSeen = computed(() => {
 <template>
   <div class="history-controls">
     <span class="history-label">{{ label }}</span>
-    <div class="history-buttons">
-      <ButtonStepper
+    <span class="p-buttonset history-buttons">
+      <Button
+        label="Prev turn"
+        icon="pi pi-step-backward"
+        v-bind="buttonProps"
+        :disabled="!hasHistory || turn <= 1"
+        @click="history.decrementHistoryTurn()"
+      />
+      <Button
+        label="Step"
+        aria-label="Step back"
         icon="pi pi-caret-left"
-        aria-label="Back one step"
+        v-bind="buttonProps"
         :disabled="atStart"
         @click="history.decrementHistoryStep()"
       />
       <Button
-        label="Replay last turn"
+        label="Replay"
         icon="pi pi-replay"
-        size="small"
+        v-bind="buttonProps"
         :outlined="lastTurnSeen"
         :class="{ unseen: !lastTurnSeen }"
         :disabled="!hasHistory"
         @click="history.replayLastTurn()"
       />
-      <ButtonStepper
+      <Button
+        label="Step"
+        aria-label="Step forward"
         icon="pi pi-caret-right"
-        aria-label="Forward one step"
+        v-bind="buttonProps"
         :disabled="isActiveTurn"
         @click="history.incrementHistoryStep()"
       />
-      <ButtonStepper
+      <Button
+        label="Current"
         icon="pi pi-fast-forward"
-        aria-label="Go to current turn"
+        v-bind="buttonProps"
         :disabled="isActiveTurn"
         @click="history.setHistoryLastTurn()"
       />
-    </div>
+    </span>
   </div>
 </template>
 
@@ -83,8 +102,14 @@ const lastTurnSeen = computed(() => {
 
 .history-buttons {
   display: flex;
-  gap: 0.5rem;
-  align-items: center;
+}
+
+/* the theme's small buttons are too wide for five across a phone */
+.history-button {
+  min-width: 4.25rem;
+  padding: 0.4rem 0.5rem;
+  font-size: 0.8rem;
+  white-space: nowrap;
 }
 
 .history-label {

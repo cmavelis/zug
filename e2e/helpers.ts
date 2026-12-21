@@ -202,10 +202,11 @@ export const historyControls = (page: Page) => {
   const root = page.locator('.history-controls');
   return {
     label: root.locator('.history-label'),
-    back: root.getByRole('button', { name: 'Back one step' }),
-    forward: root.getByRole('button', { name: 'Forward one step' }),
-    replay: root.getByRole('button', { name: 'Replay last turn' }),
-    current: root.getByRole('button', { name: 'Go to current turn' }),
+    prevTurn: root.getByRole('button', { name: 'Prev turn', exact: true }),
+    back: root.getByRole('button', { name: 'Step back', exact: true }),
+    forward: root.getByRole('button', { name: 'Step forward', exact: true }),
+    replay: root.getByRole('button', { name: 'Replay', exact: true }),
+    current: root.getByRole('button', { name: 'Current', exact: true }),
   };
 };
 
@@ -230,6 +231,7 @@ export const checkHistoryControlsAfterTurnOne = async (page: Page) => {
   await expect(history.label).toHaveText(/^Turn 1, step 1\/\d+$/);
   await expect(history.replay).toHaveClass(/unseen/);
   await expect(history.back).toBeDisabled();
+  await expect(history.prevTurn).toBeDisabled();
   await expect(history.current).toBeEnabled();
   const steps = await historyStepCount(page);
 
@@ -250,6 +252,13 @@ export const checkHistoryControlsAfterTurnOne = async (page: Page) => {
   // back from the current turn lands on the last turn's final step
   await history.back.click();
   await expect(history.label).toHaveText(`Turn 1, step ${steps}/${steps}`);
+  await history.current.click();
+  await expect(history.label).toHaveText('Current turn');
+
+  // a turn back from the current turn lands on the last turn's first step
+  await history.prevTurn.click();
+  await expect(history.label).toHaveText(`Turn 1, step 1/${steps}`);
+  await expect(history.prevTurn).toBeDisabled();
   await history.current.click();
   await expect(history.label).toHaveText('Current turn');
 };

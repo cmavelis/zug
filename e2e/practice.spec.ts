@@ -27,6 +27,7 @@ test('history controls step through a turn against the bot', async ({
   const history = historyControls(page);
   await expect(history.label).toHaveText('Current turn');
   for (const button of [
+    history.prevTurn,
     history.back,
     history.replay,
     history.forward,

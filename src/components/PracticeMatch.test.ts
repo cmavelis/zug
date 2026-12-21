@@ -83,10 +83,11 @@ const button = (wrapper: VueWrapper, name: string) => {
   if (!found) throw new Error(`no "${name}" button`);
   return found;
 };
-const back = (w: VueWrapper) => button(w, 'Back one step');
-const forward = (w: VueWrapper) => button(w, 'Forward one step');
-const replay = (w: VueWrapper) => button(w, 'Replay last turn');
-const current = (w: VueWrapper) => button(w, 'Go to current turn');
+const prevTurn = (w: VueWrapper) => button(w, 'Prev turn');
+const back = (w: VueWrapper) => button(w, 'Step back');
+const forward = (w: VueWrapper) => button(w, 'Step forward');
+const replay = (w: VueWrapper) => button(w, 'Replay');
+const current = (w: VueWrapper) => button(w, 'Current');
 const pieceCount = (w: VueWrapper) => w.findAll('[data-zug-piece-id]').length;
 
 describe('PracticeMatch seats', () => {
@@ -104,6 +105,7 @@ describe('PracticeMatch history controls', () => {
     const wrapper = mountPractice();
 
     expect(label(wrapper)).toBe('Current turn');
+    expect(prevTurn(wrapper).attributes('disabled')).toBeDefined();
     expect(back(wrapper).attributes('disabled')).toBeDefined();
     expect(forward(wrapper).attributes('disabled')).toBeDefined();
     expect(replay(wrapper).attributes('disabled')).toBeDefined();
@@ -151,6 +153,24 @@ describe('PracticeMatch history controls', () => {
       expect(current(wrapper).attributes('disabled')).toBeDefined();
     },
   );
+
+  it("go back a turn at a time, to each turn's first step", async () => {
+    const wrapper = mountPractice();
+    const [human] = clients;
+    await playTurn(human);
+    await playTurn(human);
+    const [turnOne, turnTwo] = getG(human).history;
+
+    await current(wrapper).trigger('click');
+    expect(label(wrapper)).toBe('Current turn');
+
+    await prevTurn(wrapper).trigger('click');
+    expect(label(wrapper)).toBe(`Turn 2, step 1/${turnTwo.length}`);
+    await forward(wrapper).trigger('click');
+    await prevTurn(wrapper).trigger('click');
+    expect(label(wrapper)).toBe(`Turn 1, step 1/${turnOne.length}`);
+    expect(prevTurn(wrapper).attributes('disabled')).toBeDefined();
+  });
 });
 
 describe('PracticeMatch game over', () => {
