@@ -7,6 +7,8 @@ import {
   TURN_ONE_ORDERS,
   boardPieces,
   checkHistoryControlsAfterTurnOne,
+  historyControls,
+  historyStepCount,
   endTurnButton,
   expect,
   giveOrder,
@@ -14,7 +16,14 @@ import {
   pieceByID,
   test,
 } from './helpers';
+import type { Page } from '@playwright/test';
 import { DEFAULT_ZUG_CONFIG } from '../src/game/zugzwang/config';
+
+/** What a history frame shows: the pieces, and the orders and events drawn. */
+const boardFrame = async (page: Page) => ({
+  pieces: await boardPieces(page).count(),
+  overlays: await page.locator('.board-container .svg-anchor svg > *').count(),
+});
 
 test('two guests can create, join and play a turn', async ({
   page: playerOne,
@@ -69,6 +78,37 @@ test('two guests can create, join and play a turn', async ({
     await expect(page.getByText(/^\s*2\/2\s*$/)).toBeVisible();
   }
 
+  // a spectator steps through the same history, presented the same way
+  const spectator = await newPlayer(browser, contextOptions);
+  const watcher = spectator.page;
+  await watcher.goto(matchURL);
+  const watcherHistory = historyControls(watcher);
+  const playerHistory = historyControls(playerOne);
+  await expect(watcherHistory.label).toHaveText('Current turn');
+  await expect(playerHistory.label).toHaveText('Current turn');
+  // nothing for a spectator to catch up on
+  await expect(watcherHistory.replay).not.toHaveClass(/unseen/);
+
+  await watcherHistory.back.click();
+  await playerHistory.back.click();
+  const steps = await historyStepCount(watcher);
+  for (let step = steps; step >= 1; step--) {
+    for (const page of [watcher, playerOne]) {
+      await expect(historyControls(page).label).toHaveText(
+        `Turn 1, step ${step}/${steps}`,
+      );
+    }
+    // the same board, with the step's orders and events drawn over it
+    await expect(watcher.locator('.board-with-controls')).toBeVisible();
+    expect(await boardFrame(watcher)).toEqual(await boardFrame(playerOne));
+    if (step > 1) {
+      await watcherHistory.back.click();
+      await playerHistory.back.click();
+    }
+  }
+
+  await spectator.context.close();
+  spectator.assertNoErrors();
   await two.context.close();
   two.assertNoErrors();
 });

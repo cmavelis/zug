@@ -3,12 +3,12 @@
 Playwright tests against the production build served by the real server
 (`server/main.ts`), on desktop Chrome and a mobile Safari (WebKit) viewport.
 
-| Spec                | Covers                                                                 |
-| ------------------- | ---------------------------------------------------------------------- |
-| `match.spec.ts`     | Two guests in separate browsers: create, join, plan a turn, resolve it |
-| `practice.spec.ts`  | A turn against the bot, then the history controls below the board      |
-| `tutorials.spec.ts` | Tutorials 1 and 2 solved by clicking through the board UI              |
-| `pages.spec.ts`     | Lobby, How To Play, About load                                         |
+| Spec                | Covers                                                                |
+| ------------------- | --------------------------------------------------------------------- |
+| `match.spec.ts`     | Two guests create, join and play a turn; a spectator steps through it |
+| `practice.spec.ts`  | A turn against the bot, then the history controls below the board     |
+| `tutorials.spec.ts` | Tutorials 1 and 2 solved by clicking through the board UI             |
+| `pages.spec.ts`     | Lobby, How To Play, About load                                        |
 
 Every test fails on an uncaught error or `console.error` in the browser (see
 `IGNORED_ERRORS` in `helpers.ts` for the exceptions). Clerk is blocked, so the

@@ -36,7 +36,6 @@ import { getServerURL } from '@/utils';
 import ButtonStepper from '@/components/ButtonStepper.vue';
 import HistoryControls from '@/components/HistoryControls.vue';
 import { useMatchLink } from '@/composables/useMatchLink';
-import { BoardDisplay } from '@/components/BoardDisplay';
 import { useClerkUser } from '@/composables/useClerkUser';
 import { useUser } from '@/composables/useUser';
 import { useMatchHistory } from '@/composables/useMatchHistory';
@@ -330,20 +329,15 @@ getNotificationSound(store.zugUsername).then((notificationSound) => {
       <p class="game-over" v-else-if="winner === 'tie'">It's a tie!</p>
       <p class="game-over" v-else-if="winner">{{ winner }} wins!</p>
     </div>
-    <!-- this one is only needed for spectators -->
-    <BoardDisplay
-      v-if="gameLastTurn !== null && playerID === null && !isActiveTurn"
-      :state="{ G: gameLastTurn[historyTurnStep - 1] }"
-      :orderNumber="historyTurnStep"
-    />
+    <!-- a past turn's orders are public, so spectators see those too -->
     <BoardComponent
-      v-else-if="boardState !== null"
+      v-if="boardState !== null"
       :client="matchClientOne.client"
       :state="boardState"
       :ctx="gameState.ctx"
       :config="gameState.G.config"
       :playerID="playerID"
-      :showOrders="isPlayerSelected"
+      :showOrders="isPlayerSelected || !isActiveTurn"
       :isActiveTurn="isActiveTurn"
     />
 
