@@ -48,7 +48,10 @@ const lastTurnSeen = computed(() => {
 <template>
   <div class="history-controls">
     <span class="history-label">{{ label }}</span>
-    <span class="p-buttonset history-buttons">
+    <span
+      class="p-buttonset history-buttons"
+      :class="{ 'halo-box': !lastTurnSeen }"
+    >
       <Button
         label="Prev turn"
         icon="pi pi-step-backward"
@@ -115,6 +118,8 @@ const lastTurnSeen = computed(() => {
 
 .history-buttons {
   display: flex;
+  position: relative;
+  border-radius: var(--border-radius);
 }
 
 /*

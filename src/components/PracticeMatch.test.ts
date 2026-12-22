@@ -87,6 +87,8 @@ const prevTurn = (w: VueWrapper) => button(w, 'Prev turn');
 const back = (w: VueWrapper) => button(w, 'Step back');
 const forward = (w: VueWrapper) => button(w, 'Step forward');
 const replay = (w: VueWrapper) => button(w, 'Replay');
+const haloed = (w: VueWrapper) =>
+  w.find('.history-buttons').classes().includes('halo-box');
 const stop = (w: VueWrapper) => button(w, 'Stop');
 const current = (w: VueWrapper) => button(w, 'Current');
 const pieceCount = (w: VueWrapper) => w.findAll('[data-zug-piece-id]').length;
@@ -124,6 +126,8 @@ describe('PracticeMatch history controls', () => {
       // replay replaces the GO! button, highlighted until the turn is watched
       expect(wrapper.text()).not.toContain('GO!');
       expect(replay(wrapper).classes()).toContain('unseen');
+    expect(haloed(wrapper)).toBe(true);
+      expect(haloed(wrapper)).toBe(true);
 
       // a resolved turn is shown from its first step
       expect(label(wrapper)).toBe(`Turn 1, step 1/${steps}`);
@@ -150,6 +154,8 @@ describe('PracticeMatch history controls', () => {
       await stop(wrapper).trigger('click');
       expect(label(wrapper)).toBe(`Turn 1, step 1/${steps}`);
       expect(replay(wrapper).classes()).not.toContain('unseen');
+    expect(haloed(wrapper)).toBe(false);
+      expect(haloed(wrapper)).toBe(false);
 
       // jumps straight back, cutting the replay short
       await replay(wrapper).trigger('click');
@@ -245,6 +251,7 @@ describe('PracticeMatch game over', () => {
     await flushPromises();
     expect(label(wrapper)).toBe(`Turn ${G.history.length}, step 1/${lastStep}`);
     expect(replay(wrapper).classes()).toContain('unseen');
+    expect(haloed(wrapper)).toBe(true);
 
     // the replay plays through and stops on the scoring frame
     vi.useFakeTimers();
@@ -254,6 +261,7 @@ describe('PracticeMatch game over', () => {
     expect(pieceCount(wrapper)).toBe(scoringFrame.pieces.length);
     // watching the final turn clears the highlight
     expect(replay(wrapper).classes()).not.toContain('unseen');
+    expect(haloed(wrapper)).toBe(false);
 
     // stepping skips the frame where the scoring pieces are already gone
     await back(wrapper).trigger('click');
