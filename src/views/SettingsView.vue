@@ -10,7 +10,10 @@ import {
 import { usePushNotifications } from '@/composables/usePushNotifications';
 import { useToast } from '@/composables/useToast';
 import { useTurnSound } from '@/composables/useTurnSound';
-import { useReplaySpeed, type ReplaySpeed } from '@/composables/useReplaySpeed';
+import {
+  REPLAY_SPEED_OPTIONS,
+  useReplaySpeed,
+} from '@/composables/useReplaySpeed';
 import { getNotificationSound } from '@/utils/notificationSound';
 import { useUser } from '@/composables/useUser';
 import { safeReturnPath, signUpRedirectUrl } from '@/utils/signUp';
@@ -267,11 +270,6 @@ const toggleSound = async () => {
 
 // per device, like the sound
 const { replaySpeed } = useReplaySpeed();
-const replaySpeedOptions: { value: ReplaySpeed; label: string }[] = [
-  { value: 'slow', label: 'Slow' },
-  { value: 'normal', label: 'Normal' },
-  { value: 'fast', label: 'Fast' },
-];
 
 const sendTest = async () => {
   try {
@@ -472,7 +470,7 @@ const sendTest = async () => {
       <h2>Replay speed</h2>
       <div class="speed-options" role="radiogroup" aria-label="Replay speed">
         <label
-          v-for="option in replaySpeedOptions"
+          v-for="option in REPLAY_SPEED_OPTIONS"
           :key="option.value"
           class="toggle"
         >

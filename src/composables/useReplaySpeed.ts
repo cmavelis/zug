@@ -11,6 +11,11 @@ export const REPLAY_SPEEDS = {
 } as const;
 export type ReplaySpeed = keyof typeof REPLAY_SPEEDS;
 export const DEFAULT_REPLAY_SPEED: ReplaySpeed = 'normal';
+export const REPLAY_SPEED_OPTIONS: { value: ReplaySpeed; label: string }[] = [
+  { value: 'slow', label: 'Slow' },
+  { value: 'normal', label: 'Normal' },
+  { value: 'fast', label: 'Fast' },
+];
 
 const isReplaySpeed = (value: unknown): value is ReplaySpeed =>
   typeof value === 'string' && value in REPLAY_SPEEDS;

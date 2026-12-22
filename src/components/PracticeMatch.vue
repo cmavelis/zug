@@ -1,11 +1,16 @@
 <script setup lang="ts">
 import { computed, toRef } from 'vue';
 import Button from 'primevue/button';
+import SelectButton from 'primevue/selectbutton';
 import BoardComponent from '@/components/BoardComponent.vue';
 import HistoryControls from '@/components/HistoryControls.vue';
 import { useZugClient } from '@/composables/useZugClient';
 import { useMatchHistory } from '@/composables/useMatchHistory';
 import { usePracticeBot } from '@/composables/usePracticeBot';
+import {
+  REPLAY_SPEED_OPTIONS,
+  useReplaySpeed,
+} from '@/composables/useReplaySpeed';
 import { useBotMatchTracking } from '@/composables/useBotMatchTracking';
 import { SimulChess, scoreWinner, type ZugGameObject } from '@/game/Game';
 import { gameSetup } from '@/game/zugzwang/gameSetup';
@@ -37,6 +42,7 @@ const human = useZugClient(String(humanID) as '0' | '1', practiceGame, matchID);
 const bot = useZugClient(String(botID) as '0' | '1', practiceGame, matchID);
 
 const { thinking } = usePracticeBot(bot, toRef(props, 'level'));
+const { replaySpeed } = useReplaySpeed();
 
 const { gameState } = human;
 const history = useMatchHistory({
@@ -117,6 +123,18 @@ const botDone = computed(
       :gameState="gameState"
       :playerID="humanID"
     />
+
+    <div class="replay-speed">
+      <span id="replay-speed-label" class="muted">Replay speed</span>
+      <SelectButton
+        v-model="replaySpeed"
+        :options="REPLAY_SPEED_OPTIONS"
+        option-label="label"
+        option-value="value"
+        :allow-empty="false"
+        aria-labelledby="replay-speed-label"
+      />
+    </div>
   </div>
 </template>
 
@@ -139,6 +157,24 @@ const botDone = computed(
 
 .muted {
   opacity: 0.7;
+}
+
+.replay-speed {
+  display: flex;
+  gap: 0.75rem;
+  justify-content: center;
+  align-items: center;
+  margin: 0.75rem 0;
+  font-size: 0.8rem;
+  /* like the history buttons: rapid taps shouldn't zoom or select text */
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.replay-speed :deep(.p-button) {
+  padding: 0.4rem 0.6rem;
+  font-size: 0.8rem;
 }
 
 .score {

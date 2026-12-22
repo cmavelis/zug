@@ -105,6 +105,30 @@ describe('PracticeMatch seats', () => {
   });
 });
 
+describe('PracticeMatch replay speed', () => {
+  const speedOption = (w: VueWrapper, name: string) =>
+    w.find(`.replay-speed [role="radio"][aria-label="${name}"]`);
+
+  it('shows the setting below the history controls and changes it', async () => {
+    const wrapper = mountPractice();
+    expect(wrapper.find('.replay-speed').text()).toContain('Replay speed');
+    expect(wrapper.find('.history-controls + .replay-speed').exists()).toBe(
+      true,
+    );
+
+    expect(speedOption(wrapper, 'Normal').attributes('aria-checked')).toBe(
+      'true',
+    );
+    await speedOption(wrapper, 'Fast').trigger('click');
+    expect(useReplaySpeed().replaySpeed.value).toBe('fast');
+    expect(speedOption(wrapper, 'Fast').attributes('aria-checked')).toBe(
+      'true',
+    );
+    await speedOption(wrapper, 'Slow').trigger('click');
+    expect(useReplaySpeed().replaySpeed.value).toBe('slow');
+  });
+});
+
 describe('PracticeMatch history controls', () => {
   it('are disabled before any turn has been played', () => {
     const wrapper = mountPractice();
