@@ -7,7 +7,7 @@
  * render, e.g. a missing `piecesToPlace` entry on turn 1.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { mount, type VueWrapper } from '@vue/test-utils';
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import PrimeVue from 'primevue/config';
 import Tooltip from 'primevue/tooltip';
 import { Client } from 'boardgame.io/client';
@@ -21,6 +21,7 @@ import {
   type ZugGameObject,
 } from '@/game/Game';
 import { gameSetup } from '@/game/zugzwang/gameSetup';
+import { validateTurnEnd } from '@/game/zugzwang/validators';
 import { zb } from '@/game/zugzwang/boardNotation';
 import {
   ADVANCED_ZUG_CONFIG,
@@ -243,5 +244,68 @@ describe('BoardComponent: tutorials', () => {
     await wrapper.setProps({ state: G });
 
     expect(endTurnButton(wrapper)?.attributes('disabled')).toBeUndefined();
+  });
+});
+
+describe('BoardComponent: random orders shortcut (dev only)', () => {
+  const getG = (client: ReturnType<typeof createClient>) =>
+    (client.getState() as unknown as { G: GObject }).G;
+  const pressR = () =>
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'r' }));
+
+  it.each([0, 1] as const)(
+    'fills a whole, endable turn for player %s',
+    async (playerID) => {
+      const client = createClient(
+        gameWithSetupData({ config: DEFAULT_ZUG_CONFIG }),
+        playerID,
+      );
+      mountBoard(client, playerID);
+
+      pressR();
+      await vi.waitFor(() =>
+        expect(getG(client).orders[playerID]?.length).toBeGreaterThan(0),
+      );
+      const G = getG(client);
+      expect(
+        validateTurnEnd(
+          playerID,
+          G.orders,
+          G.pieces,
+          G.config.expectedNumberOrders,
+        ).canEndTurn,
+      ).toBe(true);
+    },
+  );
+
+  it('keeps orders already given', async () => {
+    const client = createClient(oneMoveTutorial, 0);
+    const order = {
+      sourcePieceId: 0,
+      toTarget: { x: 0, y: 1 },
+      type: 'move-straight',
+      priority: 2,
+    } as const;
+    client.moves.addOrder(order);
+    mountBoard(client, 0);
+
+    pressR();
+    await flushPromises();
+    await vi.dynamicImportSettled();
+    expect(getG(client).orders[0]?.[0]).toMatchObject(order);
+  });
+
+  it('does nothing for a spectator', async () => {
+    const client = createClient(
+      gameWithSetupData({ config: DEFAULT_ZUG_CONFIG }),
+      null,
+    );
+    mountBoard(client, null);
+
+    pressR();
+    await vi.dynamicImportSettled();
+    await flushPromises();
+    expect(getG(client).orders[0] ?? []).toHaveLength(0);
+    expect(getG(client).orders[1] ?? []).toHaveLength(0);
   });
 });

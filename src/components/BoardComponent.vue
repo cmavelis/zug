@@ -424,6 +424,19 @@ const undoLastOrder = () => {
   props.client.moves.removeLastOrder();
 };
 
+// fill the rest of this turn with random orders, as the easy practice bot would.
+const canFillRandomOrders = import.meta.env.DEV || store.isDebug;
+const fillRandomOrders = async () => {
+  if (typeof props.playerID !== 'number' || !props.isActiveTurn) return;
+  // loaded on demand, to keep the bot out of the match page's bundle
+  const { randomPlan } = await import('@/game/bot');
+  const plan = randomPlan(
+    { ...props.state, config: props.config },
+    props.playerID as 0 | 1,
+  );
+  plan.forEach((order) => addOrder(order));
+};
+
 const keyListener = (e: KeyboardEvent) => {
   // @ts-expect-error tagname DNE
   if (e?.target?.tagName?.toLowerCase() === 'input') {
@@ -434,6 +447,9 @@ const keyListener = (e: KeyboardEvent) => {
   }
   if (e.key === 'p') {
     selectAction('place');
+  }
+  if (e.key === 'r' && canFillRandomOrders) {
+    fillRandomOrders();
   }
 };
 
