@@ -12,7 +12,12 @@ import type { Ctx } from 'boardgame.io';
 import type { GObject } from '@/game/Game';
 import { chooseTurnOrders } from '@/game/bot';
 import { stripSecrets } from '@/game/common';
-import { REPLAY_SPEEDS, useReplaySpeed } from '@/composables/useReplaySpeed';
+import {
+  DEFAULT_REPLAY_SPEED,
+  REPLAY_SPEED_OPTIONS,
+  REPLAY_SPEEDS,
+  useReplaySpeed,
+} from '@/composables/useReplaySpeed';
 import type * as ZugClientModule from '@/composables/useZugClient';
 
 type ZugClient = ReturnType<typeof ZugClientModule.useZugClient>;
@@ -37,7 +42,7 @@ vi.mock('@/composables/useZugClient', async (importOriginal) => {
 
 const mounted: VueWrapper[] = [];
 afterEach(() => {
-  useReplaySpeed().replaySpeed.value = 'normal';
+  useReplaySpeed().replaySpeed.value = DEFAULT_REPLAY_SPEED;
   mounted.splice(0).forEach((w) => w.unmount());
   clients.splice(0);
   vi.useRealTimers();
@@ -116,16 +121,27 @@ describe('PracticeMatch replay speed', () => {
       true,
     );
 
-    expect(speedOption(wrapper, 'Normal').attributes('aria-checked')).toBe(
-      'true',
+    const labelOf = (speed: string) =>
+      REPLAY_SPEED_OPTIONS.find((o) => o.value === speed)!.label;
+    expect(
+      speedOption(wrapper, labelOf(DEFAULT_REPLAY_SPEED)).attributes(
+        'aria-checked',
+      ),
+    ).toBe('true');
+    // pick each speed in turn, ending back on the default
+    const others = REPLAY_SPEED_OPTIONS.filter(
+      (o) => o.value !== DEFAULT_REPLAY_SPEED,
     );
-    await speedOption(wrapper, 'Fast').trigger('click');
-    expect(useReplaySpeed().replaySpeed.value).toBe('fast');
-    expect(speedOption(wrapper, 'Fast').attributes('aria-checked')).toBe(
-      'true',
-    );
-    await speedOption(wrapper, 'Slow').trigger('click');
-    expect(useReplaySpeed().replaySpeed.value).toBe('slow');
+    for (const { value, label } of [
+      ...others,
+      { value: DEFAULT_REPLAY_SPEED, label: labelOf(DEFAULT_REPLAY_SPEED) },
+    ]) {
+      await speedOption(wrapper, label).trigger('click');
+      expect(useReplaySpeed().replaySpeed.value).toBe(value);
+      expect(speedOption(wrapper, label).attributes('aria-checked')).toBe(
+        'true',
+      );
+    }
   });
 });
 
@@ -198,7 +214,7 @@ describe('PracticeMatch history controls', () => {
     const [human] = clients;
     await playTurn(human);
     const steps = getG(human).history[0].length;
-    const delay = REPLAY_SPEEDS.normal;
+    const delay = REPLAY_SPEEDS[DEFAULT_REPLAY_SPEED];
     vi.useFakeTimers();
 
     await replay(wrapper).trigger('click');
@@ -217,7 +233,7 @@ describe('PracticeMatch history controls', () => {
     await vi.advanceTimersByTimeAsync(delay * steps);
     expect(label(wrapper)).toBe(`Turn 1, step 2/${steps}`);
 
-    // a new replay starts from the top at the normal pace
+    // a new replay starts from the top at the usual pace
     await replay(wrapper).trigger('click');
     expect(label(wrapper)).toBe(`Turn 1, step 1/${steps}`);
     await vi.advanceTimersByTimeAsync(delay);

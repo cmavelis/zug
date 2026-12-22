@@ -11,7 +11,11 @@ import { reactive, ref } from 'vue';
 import SettingsView from '@/views/SettingsView.vue';
 import type { UserType } from '@/composables/useUser';
 import { useTurnSound } from '@/composables/useTurnSound';
-import { useReplaySpeed } from '@/composables/useReplaySpeed';
+import {
+  DEFAULT_REPLAY_SPEED,
+  REPLAY_SPEED_OPTIONS,
+  useReplaySpeed,
+} from '@/composables/useReplaySpeed';
 import type { NotificationPreferences } from '@/composables/useNotificationPreferences';
 
 const userType = ref<UserType>('clerk');
@@ -134,7 +138,7 @@ class FakeAudio {
 
 beforeEach(() => {
   useTurnSound().soundEnabled.value = false;
-  useReplaySpeed().replaySpeed.value = 'normal';
+  useReplaySpeed().replaySpeed.value = DEFAULT_REPLAY_SPEED;
   localStorage.clear();
   vi.stubGlobal('Audio', FakeAudio);
   userType.value = 'clerk';
@@ -459,11 +463,17 @@ describe('replay speed', () => {
   const speedRadio = (wrapper: VueWrapper, value: string) =>
     wrapper.find(`.replay-speed input[value="${value}"]`);
 
-  it('is normal by default', async () => {
+  // any speed but the default
+  const otherSpeed = REPLAY_SPEED_OPTIONS.find(
+    (o) => o.value !== DEFAULT_REPLAY_SPEED,
+  )!.value;
+
+  it('starts at the default speed', async () => {
     respondWith(preferences());
     const wrapper = await mountSettings();
     expect(
-      (speedRadio(wrapper, 'normal').element as HTMLInputElement).checked,
+      (speedRadio(wrapper, DEFAULT_REPLAY_SPEED).element as HTMLInputElement)
+        .checked,
     ).toBe(true);
   });
 
@@ -471,13 +481,13 @@ describe('replay speed', () => {
     respondWith(preferences());
     const wrapper = await mountSettings();
 
-    await speedRadio(wrapper, 'slow').setValue(true);
+    await speedRadio(wrapper, otherSpeed).setValue(true);
     await flushPromises();
-    expect(useReplaySpeed().replaySpeed.value).toBe('slow');
-    expect(localStorage.getItem('zug-replay-speed')).toBe('slow');
+    expect(useReplaySpeed().replaySpeed.value).toBe(otherSpeed);
+    expect(localStorage.getItem('zug-replay-speed')).toBe(otherSpeed);
 
     // the default isn't stored
-    await speedRadio(wrapper, 'normal').setValue(true);
+    await speedRadio(wrapper, DEFAULT_REPLAY_SPEED).setValue(true);
     await flushPromises();
     expect(localStorage.getItem('zug-replay-speed')).toBeNull();
   });
