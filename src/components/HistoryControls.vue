@@ -103,6 +103,24 @@ const lastTurnSeen = computed(() => {
   display: flex;
 }
 
+/*
+ * p-buttonset drops each button's right border and lets the next button's
+ * left border be the divider, which fades with that button when it's
+ * disabled. Keep every border and overlap neighbours by 1px instead, with
+ * enabled buttons on top, so each divider is drawn by an enabled button.
+ */
+.history-buttons.p-buttonset .history-button.p-button:not(:last-child) {
+  border-right: 1px solid;
+}
+
+.history-buttons.p-buttonset .history-button.p-button:not(:first-child) {
+  margin-left: -1px;
+}
+
+.history-buttons.p-buttonset .history-button.p-button:not(:disabled) {
+  z-index: 1;
+}
+
 /* the theme's small buttons are too wide for five across a phone */
 .history-button {
   min-width: 4.25rem;
