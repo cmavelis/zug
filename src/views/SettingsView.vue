@@ -10,6 +10,7 @@ import {
 import { usePushNotifications } from '@/composables/usePushNotifications';
 import { useToast } from '@/composables/useToast';
 import { useTurnSound } from '@/composables/useTurnSound';
+import { useReplaySpeed, type ReplaySpeed } from '@/composables/useReplaySpeed';
 import { getNotificationSound } from '@/utils/notificationSound';
 import { useUser } from '@/composables/useUser';
 import { safeReturnPath, signUpRedirectUrl } from '@/utils/signUp';
@@ -264,6 +265,14 @@ const toggleSound = async () => {
   audio.play().catch(() => {});
 };
 
+// per device, like the sound
+const { replaySpeed } = useReplaySpeed();
+const replaySpeedOptions: { value: ReplaySpeed; label: string }[] = [
+  { value: 'slow', label: 'Slow' },
+  { value: 'normal', label: 'Normal' },
+  { value: 'fast', label: 'Fast' },
+];
+
 const sendTest = async () => {
   try {
     const { to, sample } = await sendTestEmail();
@@ -459,6 +468,28 @@ const sendTest = async () => {
       </p>
     </section>
 
+    <section v-if="isLoaded" class="replay-speed">
+      <h2>Replay speed</h2>
+      <div class="speed-options" role="radiogroup" aria-label="Replay speed">
+        <label
+          v-for="option in replaySpeedOptions"
+          :key="option.value"
+          class="toggle"
+        >
+          <input
+            v-model="replaySpeed"
+            type="radio"
+            name="replay-speed"
+            :value="option.value"
+          />
+          {{ option.label }}
+        </label>
+      </div>
+      <p class="tip">
+        How fast a turn plays back when you replay it. Only on this device.
+      </p>
+    </section>
+
     <RouterLink v-if="isLoaded && isWelcome" :to="continueTo" class="continue">
       Continue <i class="pi pi-arrow-right" />
     </RouterLink>
@@ -599,6 +630,12 @@ button {
   font-size: 15px;
   margin-bottom: 0.5rem;
   cursor: pointer;
+}
+
+.speed-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.5rem;
 }
 
 .toggle input {

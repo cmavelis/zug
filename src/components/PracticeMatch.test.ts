@@ -12,6 +12,7 @@ import type { Ctx } from 'boardgame.io';
 import type { GObject } from '@/game/Game';
 import { chooseTurnOrders } from '@/game/bot';
 import { stripSecrets } from '@/game/common';
+import { REPLAY_SPEEDS, useReplaySpeed } from '@/composables/useReplaySpeed';
 import type * as ZugClientModule from '@/composables/useZugClient';
 
 type ZugClient = ReturnType<typeof ZugClientModule.useZugClient>;
@@ -36,6 +37,7 @@ vi.mock('@/composables/useZugClient', async (importOriginal) => {
 
 const mounted: VueWrapper[] = [];
 afterEach(() => {
+  useReplaySpeed().replaySpeed.value = 'normal';
   mounted.splice(0).forEach((w) => w.unmount());
   clients.splice(0);
   vi.useRealTimers();
@@ -126,7 +128,7 @@ describe('PracticeMatch history controls', () => {
       // replay replaces the GO! button, highlighted until the turn is watched
       expect(wrapper.text()).not.toContain('GO!');
       expect(replay(wrapper).classes()).toContain('unseen');
-    expect(haloed(wrapper)).toBe(true);
+      expect(haloed(wrapper)).toBe(true);
       expect(haloed(wrapper)).toBe(true);
 
       // a resolved turn is shown from its first step
@@ -154,7 +156,7 @@ describe('PracticeMatch history controls', () => {
       await stop(wrapper).trigger('click');
       expect(label(wrapper)).toBe(`Turn 1, step 1/${steps}`);
       expect(replay(wrapper).classes()).not.toContain('unseen');
-    expect(haloed(wrapper)).toBe(false);
+      expect(haloed(wrapper)).toBe(false);
       expect(haloed(wrapper)).toBe(false);
 
       // jumps straight back, cutting the replay short
@@ -172,33 +174,53 @@ describe('PracticeMatch history controls', () => {
     const [human] = clients;
     await playTurn(human);
     const steps = getG(human).history[0].length;
+    const delay = REPLAY_SPEEDS.normal;
     vi.useFakeTimers();
 
     await replay(wrapper).trigger('click');
-    await vi.advanceTimersByTimeAsync(800);
+    await vi.advanceTimersByTimeAsync(delay);
     expect(label(wrapper)).toBe(`Turn 1, step 2/${steps}`);
 
     // a stopped replay stays where it is
     await stop(wrapper).trigger('click');
-    await vi.advanceTimersByTimeAsync(800 * steps);
+    await vi.advanceTimersByTimeAsync(delay * steps);
     expect(label(wrapper)).toBe(`Turn 1, step 2/${steps}`);
 
     // stepping by hand also stops it
     await replay(wrapper).trigger('click');
     await forward(wrapper).trigger('click');
     expect(label(wrapper)).toBe(`Turn 1, step 2/${steps}`);
-    await vi.advanceTimersByTimeAsync(800 * steps);
+    await vi.advanceTimersByTimeAsync(delay * steps);
     expect(label(wrapper)).toBe(`Turn 1, step 2/${steps}`);
 
     // a new replay starts from the top at the normal pace
     await replay(wrapper).trigger('click');
     expect(label(wrapper)).toBe(`Turn 1, step 1/${steps}`);
-    await vi.advanceTimersByTimeAsync(800);
+    await vi.advanceTimersByTimeAsync(delay);
     expect(label(wrapper)).toBe(`Turn 1, step 2/${steps}`);
     await vi.runAllTimersAsync();
     expect(label(wrapper)).toBe('Current turn');
     expect(replay(wrapper).exists()).toBe(true);
   });
+
+  it.each(['slow', 'normal', 'fast'] as const)(
+    'replay steps at the %s speed setting',
+    async (speed) => {
+      useReplaySpeed().replaySpeed.value = speed;
+      const wrapper = mountPractice();
+      const [human] = clients;
+      await playTurn(human);
+      const steps = getG(human).history[0].length;
+      const delay = REPLAY_SPEEDS[speed];
+      vi.useFakeTimers();
+
+      await replay(wrapper).trigger('click');
+      await vi.advanceTimersByTimeAsync(delay - 1);
+      expect(label(wrapper)).toBe(`Turn 1, step 1/${steps}`);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(label(wrapper)).toBe(`Turn 1, step 2/${steps}`);
+    },
+  );
 
   it("go back a turn at a time, to each turn's first step", async () => {
     const wrapper = mountPractice();

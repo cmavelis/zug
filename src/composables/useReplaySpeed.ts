@@ -1,0 +1,47 @@
+import { computed, ref, watch } from 'vue';
+
+// Per device, so it works without an account, like the turn sound.
+const STORAGE_KEY = 'zug-replay-speed';
+
+/** milliseconds between the steps of a turn's replay */
+export const REPLAY_SPEEDS = {
+  slow: 1500,
+  normal: 1100,
+  fast: 700,
+} as const;
+export type ReplaySpeed = keyof typeof REPLAY_SPEEDS;
+export const DEFAULT_REPLAY_SPEED: ReplaySpeed = 'normal';
+
+const isReplaySpeed = (value: unknown): value is ReplaySpeed =>
+  typeof value === 'string' && value in REPLAY_SPEEDS;
+
+const readSetting = (): ReplaySpeed => {
+  try {
+    const stored = localStorage.getItem(STORAGE_KEY);
+    return isReplaySpeed(stored) ? stored : DEFAULT_REPLAY_SPEED;
+  } catch {
+    return DEFAULT_REPLAY_SPEED;
+  }
+};
+
+// shared, so a change on the Settings page reaches open match views
+const replaySpeed = ref<ReplaySpeed>(readSetting());
+watch(replaySpeed, (speed) => {
+  try {
+    if (speed === DEFAULT_REPLAY_SPEED) localStorage.removeItem(STORAGE_KEY);
+    else localStorage.setItem(STORAGE_KEY, speed);
+  } catch {
+    // storage blocked: the setting lasts until the page closes
+  }
+});
+
+// keep other tabs in step
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (event) => {
+    if (event.key === STORAGE_KEY) replaySpeed.value = readSetting();
+  });
+}
+
+const stepDelayMs = computed(() => REPLAY_SPEEDS[replaySpeed.value]);
+
+export const useReplaySpeed = () => ({ replaySpeed, stepDelayMs });

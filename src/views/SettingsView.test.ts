@@ -11,6 +11,7 @@ import { reactive, ref } from 'vue';
 import SettingsView from '@/views/SettingsView.vue';
 import type { UserType } from '@/composables/useUser';
 import { useTurnSound } from '@/composables/useTurnSound';
+import { useReplaySpeed } from '@/composables/useReplaySpeed';
 import type { NotificationPreferences } from '@/composables/useNotificationPreferences';
 
 const userType = ref<UserType>('clerk');
@@ -133,6 +134,7 @@ class FakeAudio {
 
 beforeEach(() => {
   useTurnSound().soundEnabled.value = false;
+  useReplaySpeed().replaySpeed.value = 'normal';
   localStorage.clear();
   vi.stubGlobal('Audio', FakeAudio);
   userType.value = 'clerk';
@@ -449,6 +451,43 @@ describe('turn sound', () => {
       userType.value = type;
       respondWith(preferences({ account: false }));
       expect(soundToggle(await mountSettings()).exists()).toBe(true);
+    },
+  );
+});
+
+describe('replay speed', () => {
+  const speedRadio = (wrapper: VueWrapper, value: string) =>
+    wrapper.find(`.replay-speed input[value="${value}"]`);
+
+  it('is normal by default', async () => {
+    respondWith(preferences());
+    const wrapper = await mountSettings();
+    expect(
+      (speedRadio(wrapper, 'normal').element as HTMLInputElement).checked,
+    ).toBe(true);
+  });
+
+  it('changes and remembers it on this device', async () => {
+    respondWith(preferences());
+    const wrapper = await mountSettings();
+
+    await speedRadio(wrapper, 'slow').setValue(true);
+    await flushPromises();
+    expect(useReplaySpeed().replaySpeed.value).toBe('slow');
+    expect(localStorage.getItem('zug-replay-speed')).toBe('slow');
+
+    // the default isn't stored
+    await speedRadio(wrapper, 'normal').setValue(true);
+    await flushPromises();
+    expect(localStorage.getItem('zug-replay-speed')).toBeNull();
+  });
+
+  it.each(['guest', 'anonymous'] as const)(
+    'is available to %s visitors',
+    async (type) => {
+      userType.value = type;
+      respondWith(preferences({ account: false }));
+      expect(speedRadio(await mountSettings(), 'fast').exists()).toBe(true);
     },
   );
 });

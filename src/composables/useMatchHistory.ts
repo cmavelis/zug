@@ -3,6 +3,7 @@ import { isEqual } from 'lodash';
 import type { GObject } from '@/game/Game';
 import type { SimulChessClient } from '@/game/App';
 import type { ReactiveGameState } from '@/views/MatchView.vue';
+import { useReplaySpeed } from '@/composables/useReplaySpeed';
 
 interface MatchHistoryProps {
   gameState: ReactiveGameState;
@@ -19,6 +20,7 @@ interface MatchHistoryProps {
 interface AnimateTurnArgs {
   startTurn: number;
   stepsBeforeEnd?: number;
+  /** defaults to the replay speed setting */
   speedInMs?: number;
 }
 
@@ -93,10 +95,11 @@ export function useMatchHistory({
       }
       cancelSleep = done;
     });
+  const { stepDelayMs } = useReplaySpeed();
   async function animateTurn({
     startTurn,
     stepsBeforeEnd = 0,
-    speedInMs = 800,
+    speedInMs,
   }: AnimateTurnArgs) {
     stopPlayback();
     const id = playbackId;
@@ -106,7 +109,8 @@ export function useMatchHistory({
       historyTurn.value === startTurn &&
       historyTurnStep.value <= stepCount(startTurn) - stepsBeforeEnd
     ) {
-      await sleep(speedInMs);
+      // read each step, so a change to the setting applies mid-replay
+      await sleep(speedInMs ?? stepDelayMs.value);
       if (!isCurrent()) return;
       stepForward();
     }

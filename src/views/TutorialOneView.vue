@@ -50,7 +50,7 @@ const { boardState, isActiveTurn, replayLastTurn } = useMatchHistory({
   matchClientOne: boardStateTwo,
 });
 const handleReplayLastTurn = () => {
-  replayLastTurn({ stepsBeforeEnd: 2, speedInMs: 1000 });
+  replayLastTurn({ stepsBeforeEnd: 2 });
 };
 
 const { showSolution, handleShowSolution } = useTutorialSolution(
