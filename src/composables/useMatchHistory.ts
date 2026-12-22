@@ -1,4 +1,4 @@
-import { computed, ref } from 'vue';
+import { computed, onScopeDispose, ref } from 'vue';
 import { isEqual } from 'lodash';
 import type { GObject } from '@/game/Game';
 import type { SimulChessClient } from '@/game/App';
@@ -50,35 +50,67 @@ export function useMatchHistory({
     route?.query?.turn ? Number(route.query.turn) : 1,
   );
   function incrementHistoryTurn() {
+    stopPlayback();
     historyTurn.value++;
-    setHistoryStep(1);
+    historyTurnStep.value = 1;
   }
+  // part way through a past turn, go back to its start; otherwise to the
+  // start of the turn before
   function decrementHistoryTurn() {
-    historyTurn.value--;
-    setHistoryStep(1);
+    stopPlayback();
+    if (isActiveTurn.value || historyTurnStep.value <= 1) historyTurn.value--;
+    historyTurnStep.value = 1;
   }
   function setHistoryTurn(turn: number) {
+    stopPlayback();
     historyTurn.value = turn;
   }
   function setHistoryLastTurn() {
     setHistoryTurn(gameState.G.history.length + 1);
-    setHistoryStep(1);
+    historyTurnStep.value = 1;
   }
 
+  // Only one playback runs at a time: each one takes a fresh id, and a
+  // playback stops as soon as its id is no longer the current one.
+  let playbackId = 0;
+  let cancelSleep: (() => void) | null = null;
+  const isPlaying = ref(false);
+  function stopPlayback() {
+    playbackId++;
+    cancelSleep?.();
+    isPlaying.value = false;
+  }
+  onScopeDispose(stopPlayback);
+
+  // resolves early, without waiting out the delay, when playback is stopped
   const sleep = (delay: number) =>
-    new Promise((resolve) => setTimeout(resolve, delay));
+    new Promise<void>((resolve) => {
+      const timer = setTimeout(done, delay);
+      function done() {
+        clearTimeout(timer);
+        cancelSleep = null;
+        resolve();
+      }
+      cancelSleep = done;
+    });
   async function animateTurn({
     startTurn,
     stepsBeforeEnd = 0,
     speedInMs = 800,
   }: AnimateTurnArgs) {
+    stopPlayback();
+    const id = playbackId;
+    const isCurrent = () => id === playbackId;
+    isPlaying.value = true;
     while (
       historyTurn.value === startTurn &&
       historyTurnStep.value <= stepCount(startTurn) - stepsBeforeEnd
     ) {
       await sleep(speedInMs);
-      incrementHistoryStep();
+      if (!isCurrent()) return;
+      stepForward();
     }
+    if (isCurrent()) isPlaying.value = false;
   }
   // the game can't record a turn as seen once it's over, so track the final one
   const finalTurnWatched = ref(false);
@@ -91,7 +123,7 @@ export function useMatchHistory({
       matchClientOne.client.moves.markTurnSeen();
     }
     setHistoryTurn(gameState.G.history.length);
-    setHistoryStep(1);
+    historyTurnStep.value = 1;
     return animateTurn({
       startTurn: gameState.G.history.length,
       ...animateTurnArgs,
@@ -112,7 +144,7 @@ export function useMatchHistory({
     route?.query?.step ? Number(route.query.step) : 1,
   );
   const turnStepCount = computed(() => stepCount(historyTurn.value));
-  function incrementHistoryStep() {
+  function stepForward() {
     if (gameLastTurn.value && historyTurnStep.value < turnStepCount.value)
       historyTurnStep.value++;
     else if (
@@ -124,7 +156,13 @@ export function useMatchHistory({
       historyTurnStep.value = 1;
     }
   }
+  // manual navigation takes over from any playback
+  function incrementHistoryStep() {
+    stopPlayback();
+    stepForward();
+  }
   function decrementHistoryStep() {
+    stopPlayback();
     if (historyTurnStep.value > 1) historyTurnStep.value--;
     else if (historyTurnStep.value === 1 && historyTurn.value > 1) {
       historyTurn.value--;
@@ -132,6 +170,7 @@ export function useMatchHistory({
     }
   }
   function setHistoryStep(value: number) {
+    stopPlayback();
     historyTurnStep.value = value;
   }
 
@@ -164,7 +203,9 @@ export function useMatchHistory({
     historyTurnStep,
     turnStepCount,
     finalTurnWatched,
+    isPlaying,
     animateTurn,
+    stopPlayback,
     incrementHistoryStep,
     incrementHistoryTurn,
     decrementHistoryStep,

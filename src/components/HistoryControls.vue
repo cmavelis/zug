@@ -17,6 +17,7 @@ const props = defineProps<{
 const turn = computed(() => props.history.historyTurn.value);
 const step = computed(() => props.history.historyTurnStep.value);
 const isActiveTurn = computed(() => props.history.isActiveTurn.value);
+const isPlaying = computed(() => props.history.isPlaying.value);
 
 const hasHistory = computed(() => (props.gameState.G.history?.length ?? 0) > 0);
 const label = computed(() => {
@@ -52,7 +53,7 @@ const lastTurnSeen = computed(() => {
         label="Prev turn"
         icon="pi pi-step-backward"
         v-bind="buttonProps"
-        :disabled="!hasHistory || turn <= 1"
+        :disabled="atStart"
         @click="history.decrementHistoryTurn()"
       />
       <Button
@@ -64,6 +65,14 @@ const lastTurnSeen = computed(() => {
         @click="history.decrementHistoryStep()"
       />
       <Button
+        v-if="isPlaying"
+        label="Stop"
+        icon="pi pi-stop"
+        v-bind="buttonProps"
+        @click="history.stopPlayback()"
+      />
+      <Button
+        v-else
         label="Replay"
         icon="pi pi-replay"
         v-bind="buttonProps"

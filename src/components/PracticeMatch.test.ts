@@ -87,6 +87,7 @@ const prevTurn = (w: VueWrapper) => button(w, 'Prev turn');
 const back = (w: VueWrapper) => button(w, 'Step back');
 const forward = (w: VueWrapper) => button(w, 'Step forward');
 const replay = (w: VueWrapper) => button(w, 'Replay');
+const stop = (w: VueWrapper) => button(w, 'Stop');
 const current = (w: VueWrapper) => button(w, 'Current');
 const pieceCount = (w: VueWrapper) => w.findAll('[data-zug-piece-id]').length;
 
@@ -144,15 +145,54 @@ describe('PracticeMatch history controls', () => {
 
       await replay(wrapper).trigger('click');
       expect(label(wrapper)).toBe(`Turn 1, step 1/${steps}`);
+
+      // while it plays, replay becomes stop
+      await stop(wrapper).trigger('click');
+      expect(label(wrapper)).toBe(`Turn 1, step 1/${steps}`);
       expect(replay(wrapper).classes()).not.toContain('unseen');
 
       // jumps straight back, cutting the replay short
+      await replay(wrapper).trigger('click');
       expect(current(wrapper).attributes('disabled')).toBeUndefined();
       await current(wrapper).trigger('click');
       expect(label(wrapper)).toBe('Current turn');
       expect(current(wrapper).attributes('disabled')).toBeDefined();
+      expect(replay(wrapper).exists()).toBe(true);
     },
   );
+
+  it('play one replay at a time, and stop it', async () => {
+    const wrapper = mountPractice();
+    const [human] = clients;
+    await playTurn(human);
+    const steps = getG(human).history[0].length;
+    vi.useFakeTimers();
+
+    await replay(wrapper).trigger('click');
+    await vi.advanceTimersByTimeAsync(800);
+    expect(label(wrapper)).toBe(`Turn 1, step 2/${steps}`);
+
+    // a stopped replay stays where it is
+    await stop(wrapper).trigger('click');
+    await vi.advanceTimersByTimeAsync(800 * steps);
+    expect(label(wrapper)).toBe(`Turn 1, step 2/${steps}`);
+
+    // stepping by hand also stops it
+    await replay(wrapper).trigger('click');
+    await forward(wrapper).trigger('click');
+    expect(label(wrapper)).toBe(`Turn 1, step 2/${steps}`);
+    await vi.advanceTimersByTimeAsync(800 * steps);
+    expect(label(wrapper)).toBe(`Turn 1, step 2/${steps}`);
+
+    // a new replay starts from the top at the normal pace
+    await replay(wrapper).trigger('click');
+    expect(label(wrapper)).toBe(`Turn 1, step 1/${steps}`);
+    await vi.advanceTimersByTimeAsync(800);
+    expect(label(wrapper)).toBe(`Turn 1, step 2/${steps}`);
+    await vi.runAllTimersAsync();
+    expect(label(wrapper)).toBe('Current turn');
+    expect(replay(wrapper).exists()).toBe(true);
+  });
 
   it("go back a turn at a time, to each turn's first step", async () => {
     const wrapper = mountPractice();
@@ -166,10 +206,18 @@ describe('PracticeMatch history controls', () => {
 
     await prevTurn(wrapper).trigger('click');
     expect(label(wrapper)).toBe(`Turn 2, step 1/${turnTwo.length}`);
+    // part way through a turn, it goes back to that turn's first step
     await forward(wrapper).trigger('click');
+    await prevTurn(wrapper).trigger('click');
+    expect(label(wrapper)).toBe(`Turn 2, step 1/${turnTwo.length}`);
     await prevTurn(wrapper).trigger('click');
     expect(label(wrapper)).toBe(`Turn 1, step 1/${turnOne.length}`);
     expect(prevTurn(wrapper).attributes('disabled')).toBeDefined();
+
+    await forward(wrapper).trigger('click');
+    expect(prevTurn(wrapper).attributes('disabled')).toBeUndefined();
+    await prevTurn(wrapper).trigger('click');
+    expect(label(wrapper)).toBe(`Turn 1, step 1/${turnOne.length}`);
   });
 });
 

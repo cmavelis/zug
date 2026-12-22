@@ -381,7 +381,7 @@ getNotificationSound(store.zugUsername).then((notificationSound) => {
           <ButtonStepper
             icon="pi pi-step-backward"
             @click="decrementHistoryTurn()"
-            :disabled="historyTurn <= 1"
+            :disabled="historyTurn <= 1 && historyTurnStep <= 1"
           />
           <ButtonStepper icon="pi pi-replay" @click="replayLastTurn()" />
         </span>
