@@ -12,7 +12,9 @@ Playwright tests against the production build served by the real server
 
 Every test fails on an uncaught error or `console.error` in the browser (see
 `IGNORED_ERRORS` in `helpers.ts` for the exceptions). Clerk is blocked, so the
-app runs signed out and players are guests.
+app runs signed out and players are guests. Every browser context starts with
+the replay speed set to Fast, so watching a replay doesn't use up the test's
+time; `instrumentContext` in `helpers.ts` sets it.
 
 Component-level render tests for the board live next to it, in
 `src/components/BoardComponent.test.ts` (`npm test`).

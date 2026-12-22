@@ -1,7 +1,9 @@
 import { computed, ref, watch } from 'vue';
 
 // Per device, so it works without an account, like the turn sound.
-const STORAGE_KEY = 'zug-replay-speed';
+// exported for the e2e tests, which replay at the fast speed
+export const REPLAY_SPEED_STORAGE_KEY = 'zug-replay-speed';
+const STORAGE_KEY = REPLAY_SPEED_STORAGE_KEY;
 
 /** milliseconds between the steps of a turn's replay */
 export const REPLAY_SPEEDS = {

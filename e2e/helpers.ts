@@ -5,6 +5,10 @@ import {
   type BrowserContext,
   type Page,
 } from '@playwright/test';
+import {
+  REPLAY_SPEEDS,
+  REPLAY_SPEED_STORAGE_KEY,
+} from '../src/composables/useReplaySpeed';
 
 // testing a deploy: use the real Clerk; locally/CI there are no Clerk keys
 export const isRemote = Boolean(process.env.BASE_URL);
@@ -33,6 +37,17 @@ export const instrumentContext = async (context: BrowserContext) => {
       (route) => route.abort(),
     );
   }
+  // replays at the slower default speeds would eat most of a test's time
+  await context.addInitScript(
+    ([key, speed]) => {
+      try {
+        localStorage.setItem(key, speed);
+      } catch {
+        // frames without storage (about:blank, sandboxed iframes)
+      }
+    },
+    [REPLAY_SPEED_STORAGE_KEY, 'fast'] as const,
+  );
   const errors: string[] = [];
   const watchPage = (page: Page) => {
     page.on('pageerror', (error) => {
@@ -240,10 +255,11 @@ export const checkHistoryControlsAfterTurnOne = async (page: Page) => {
   await history.back.click();
   await expect(history.label).toHaveText(`Turn 1, step 1/${steps}`);
 
-  // the replay plays the turn through (800 ms a step) to the turn being planned
+  // the replay plays the turn through (at the fast speed every test context
+  // is given) to the turn being planned
   await history.replay.click();
   await expect(history.label).toHaveText('Current turn', {
-    timeout: steps * 800 + 10_000,
+    timeout: steps * REPLAY_SPEEDS.fast + 10_000,
   });
   await expect(history.replay).not.toHaveClass(/unseen/);
   await expect(history.forward).toBeDisabled();
