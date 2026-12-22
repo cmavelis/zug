@@ -32,14 +32,14 @@ export function useMatchHistory({
   matchClientOne,
   showScoringAtGameOver = false,
 }: MatchHistoryProps) {
-  // whether `turn`'s last two frames are replaced by the game-over view
   function endsOnScoringView(turn: number) {
     const { history } = gameState.G as GObject;
+    const frames = history?.[turn - 1];
     return Boolean(
       showScoringAtGameOver &&
         gameState.ctx.gameover &&
-        turn === history?.length &&
-        history[turn - 1].length >= 3,
+        turn === history.length &&
+        frames[frames.length - 2]?.events?.some((e) => e.type === 'score'),
     );
   }
   /** the steps of `turn` that history navigation visits */
