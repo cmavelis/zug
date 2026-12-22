@@ -495,6 +495,11 @@ main {
   display: flex;
   justify-content: center;
   align-items: center;
+  /* rapid taps shouldn't zoom the page or select the turn counter */
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
 }
 
 .history-order-number-display {

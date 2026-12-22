@@ -106,6 +106,11 @@ const lastTurnSeen = computed(() => {
   flex-direction: column;
   align-items: center;
   gap: 0.25rem;
+
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
 }
 
 .history-buttons {
