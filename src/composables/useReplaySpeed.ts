@@ -5,12 +5,12 @@ const STORAGE_KEY = 'zug-replay-speed';
 
 /** milliseconds between the steps of a turn's replay */
 export const REPLAY_SPEEDS = {
-  slow: 1500,
-  normal: 1100,
-  fast: 700,
+  slow: 2000,
+  normal: 1300,
+  fast: 600,
 } as const;
 export type ReplaySpeed = keyof typeof REPLAY_SPEEDS;
-export const DEFAULT_REPLAY_SPEED: ReplaySpeed = 'normal';
+export const DEFAULT_REPLAY_SPEED: ReplaySpeed = 'slow';
 export const REPLAY_SPEED_OPTIONS: { value: ReplaySpeed; label: string }[] = [
   { value: 'slow', label: 'Slow' },
   { value: 'normal', label: 'Normal' },
