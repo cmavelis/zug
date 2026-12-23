@@ -35,8 +35,9 @@ import ScoreBar, { type ScoreBarPlayer } from '@/components/ScoreBar.vue';
 import { useMatch } from '@/composables/useMatch';
 import { getServerURL } from '@/utils';
 import ButtonStepper from '@/components/ButtonStepper.vue';
+import HistoryControls from '@/components/HistoryControls.vue';
+import ReplaySpeedToggle from '@/components/ReplaySpeedToggle.vue';
 import { useMatchLink } from '@/composables/useMatchLink';
-import { BoardDisplay } from '@/components/BoardDisplay';
 import { useClerkUser } from '@/composables/useClerkUser';
 import { useUser } from '@/composables/useUser';
 import { useMatchHistory } from '@/composables/useMatchHistory';
@@ -123,21 +124,30 @@ const updateGameState = (state: ClientState<{ G: GObject; ctx: Ctx }>) => {
 };
 matchClientOne.client.subscribe(updateGameState);
 
+// like bot matches, a finished game ends on its scoring frame
+const history = useMatchHistory({
+  gameState,
+  route,
+  matchClientOne,
+  showScoringAtGameOver: true,
+});
 const {
   boardState,
   gameLastTurn,
   isActiveTurn,
   historyTurn,
   historyTurnStep,
+  turnStepCount,
   animateTurn,
   incrementHistoryStep,
   incrementHistoryTurn,
   decrementHistoryStep,
   decrementHistoryTurn,
   setHistoryStep,
+  setHistoryTurn,
   setHistoryLastTurn,
   replayLastTurn,
-} = useMatchHistory({ gameState, route, matchClientOne });
+} = history;
 
 const { assignPlayer, credentialStatus } = useMatchCredentials({
   matchID,
@@ -271,13 +281,6 @@ const opponentWaiting = computed(() => {
   return gameState.ctx.activePlayers[opponentPlayerID] === 'resolution';
 });
 
-const lastTurnSeen = computed(() => {
-  if (gameState.G.players && playerID.value !== null) {
-    return gameState.G.players[playerID.value].seenLatestTurn;
-  }
-  return true;
-});
-
 const extras = ref(false);
 
 // "your turn" sound, if turned on in Settings
@@ -334,30 +337,28 @@ getNotificationSound(store.zugUsername).then((notificationSound) => {
         <span>Waiting for opponent to finish turn...</span>
         <button @click="handlePoke">poke?</button>
       </span>
-      <span v-else-if="!winner && !lastTurnSeen" class="info-message">
-        <Button @click="replayLastTurn()" label="GO!" />
-      </span>
       <p v-else-if="opponentWaiting" class="info-message">
         Your opponent is waiting for you to finish...
       </p>
       <p class="game-over" v-else-if="winner === 'tie'">It's a tie!</p>
       <p class="game-over" v-else-if="winner">{{ winner }} wins!</p>
     </div>
-    <!-- this one is only needed for spectators -->
-    <BoardDisplay
-      v-if="gameLastTurn !== null && playerID === null && !isActiveTurn"
-      :state="{ G: gameLastTurn[historyTurnStep - 1] }"
-      :orderNumber="historyTurnStep"
-    />
+    <!-- a past turn's orders are public, so spectators see those too -->
     <BoardComponent
-      v-else-if="boardState !== null"
+      v-if="boardState !== null"
       :client="matchClientOne.client"
       :state="boardState"
       :ctx="gameState.ctx"
       :config="gameState.G.config"
       :playerID="playerID"
-      :showOrders="isPlayerSelected"
+      :showOrders="isPlayerSelected || !isActiveTurn"
       :isActiveTurn="isActiveTurn"
+    />
+
+    <HistoryControls
+      :history="history"
+      :gameState="gameState"
+      :playerID="playerID"
     />
 
     <div class="match-actions">
@@ -372,6 +373,7 @@ getNotificationSound(store.zugUsername).then((notificationSound) => {
     </div>
 
     <div v-if="extras">
+      <ReplaySpeedToggle />
       <div style="margin: 4px 0">
         <Button
           icon="pi pi-link"
@@ -391,11 +393,14 @@ getNotificationSound(store.zugUsername).then((notificationSound) => {
       </div>
       <div class="history-stepper-row">
         <span class="p-buttonset nowrap">
-          <ButtonStepper icon="pi pi-fast-backward" @click="historyTurn = 1" />
+          <ButtonStepper
+            icon="pi pi-fast-backward"
+            @click="setHistoryTurn(1)"
+          />
           <ButtonStepper
             icon="pi pi-step-backward"
             @click="decrementHistoryTurn()"
-            :disabled="historyTurn <= 1"
+            :disabled="historyTurn <= 1 && historyTurnStep <= 1"
           />
           <ButtonStepper icon="pi pi-replay" @click="replayLastTurn()" />
         </span>
@@ -446,7 +451,7 @@ getNotificationSound(store.zugUsername).then((notificationSound) => {
           />
           <ButtonStepper
             icon="pi pi-step-forward"
-            @click="setHistoryStep(gameLastTurn?.length || 1)"
+            @click="setHistoryStep(turnStepCount || 1)"
           />
         </span>
       </div>
@@ -474,6 +479,7 @@ main {
   justify-content: center;
   align-items: center;
   gap: 0.5rem;
+  margin-top: 0.75rem;
 }
 
 .info-message {
@@ -488,6 +494,11 @@ main {
   display: flex;
   justify-content: center;
   align-items: center;
+  /* rapid taps shouldn't zoom the page or select the turn counter */
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
 }
 
 .history-order-number-display {

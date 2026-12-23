@@ -115,22 +115,32 @@ button {
   }
 }
 /*
- * Pulsing ring drawn with the element's own box-shadow. Prefer this over
- * .halo-shadow on elements without a stacking context (e.g. .p-button): the
- * halo's z-index: -1 pseudo-elements escape to the root there, which makes
- * iOS Safari paint the page background black.
+ * Pulsing glow that follows the element's own shape (border-radius), unlike
+ * .halo-shadow, which is drawn as a circle. Use it on buttons.
  */
 @keyframes halo-box {
-  from {
-    box-shadow: 0 0 0 0 var(--blue-50);
+  0%,
+  100% {
+    opacity: 0;
   }
-  to {
-    box-shadow: 0 0 0 6px transparent;
+  50% {
+    opacity: 1;
   }
 }
 
 .halo-box {
-  animation: halo-box 2.5s ease-out infinite;
+  /* .p-button clips overflow, which would hide the glow */
+  overflow: visible;
+}
+
+.halo-box::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: 0 0 6px 2px var(--blue-50);
+  pointer-events: none;
+  animation: halo-box 2.5s ease-in-out infinite;
 }
 
 
