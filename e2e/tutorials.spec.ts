@@ -57,6 +57,13 @@ const checkFinalTurnHistory = async (page: Page) => {
   await expect(history.label).toHaveText('End of game', {
     timeout: steps * REPLAY_SPEEDS.fast + 10_000,
   });
+
+  // the game is over: the board shows the score but takes no more input
+  await page.locator('.board-square').first().hover({ force: true });
+  await expect(
+    page.locator('.halo-shadow, .halo-box, .hoveredCell'),
+  ).toHaveCount(0);
+  await expect(page.locator('button:has(.pi-undo)')).toBeDisabled();
 };
 
 test.describe('Tutorial 1', () => {

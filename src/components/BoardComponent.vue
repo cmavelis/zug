@@ -71,6 +71,12 @@ const piecesToPlace = computed(
       ? getNumberPiecesMissing(props.state, props.playerID)
       : 0) - flatOrders.value.filter((order) => order.type === 'place').length,
 );
+// the board takes input only on the live turn of an unfinished game: not
+// while viewing history, and not once the game is over
+const canInteract = computed(() => props.isActiveTurn && !props.ctx.gameover);
+watch(canInteract, (can) => {
+  if (!can) clearAction();
+});
 const gamePhase = computed(() => {
   if (props.ctx.activePlayers && typeof props.playerID === 'number') {
     return props.ctx.activePlayers[props.playerID] || '?';
@@ -186,6 +192,7 @@ const addOrder = (order: Omit<Order, 'owner'>) => {
 };
 
 const handlePieceClick = (id: number, e?: Event) => {
+  if (!canInteract.value) return;
   if (e?.target instanceof Element && e?.target?.closest('.p-speeddial')) {
     // handle primevue speeddial and its children actions on their own
     return;
@@ -295,6 +302,7 @@ const handlePlaceButtonClick = (piecePriority: number) => {
 // select piece, then action, then cell
 const handleCellClick = (cellID: number) => {
   console.debug('cell click', cellID);
+  if (!canInteract.value) return;
   const pieceID = props.state.cells[cellID];
   endTurnMessage.value = '';
 
@@ -429,7 +437,7 @@ const canFillRandomOrders = import.meta.env.DEV || store.isDebug;
 const fillRandomOrders = async () => {
   if (
     typeof props.playerID !== 'number' ||
-    !props.isActiveTurn ||
+    !canInteract.value ||
     gamePhase.value !== 'planning'
   )
     return;
@@ -450,7 +458,7 @@ const keyListener = (e: KeyboardEvent) => {
   if (e.key === '3') {
     handleEndTurn();
   }
-  if (e.key === 'p') {
+  if (e.key === 'p' && canInteract.value) {
     selectAction('place');
   }
   if (e.key === 'r' && canFillRandomOrders) {
@@ -473,8 +481,8 @@ onUnmounted(() => {
       <Button
         size="small"
         @click="handleEndTurn"
-        :class="{ 'halo-box': canEndTurn && props.isActiveTurn }"
-        :disabled="!(props.isActiveTurn && canEndTurn)"
+        :class="{ 'halo-box': canEndTurn && canInteract }"
+        :disabled="!(canInteract && canEndTurn)"
         label="END TURN"
       />
     </div>
@@ -492,6 +500,7 @@ onUnmounted(() => {
               :key="piecePriority"
               :piece-priority="piecePriority"
               :disabled="
+                !canInteract ||
                 props.playerID !== 0 ||
                 piecesToPlace === 0 ||
                 flatOrders.some((o) => {
@@ -507,7 +516,7 @@ onUnmounted(() => {
               "
               :class="{
                 'player-one-piece': true,
-                'halo-box': props.isActiveTurn,
+                'halo-box': canInteract,
               }"
               @click="handlePlaceButtonClick(piecePriority)"
             />
@@ -527,6 +536,7 @@ onUnmounted(() => {
               :key="piecePriority"
               :piece-priority="piecePriority"
               :disabled="
+                !canInteract ||
                 props.playerID !== 1 ||
                 piecesToPlace === 0 ||
                 flatOrders.some((o) => {
@@ -542,7 +552,7 @@ onUnmounted(() => {
               "
               :class="{
                 'player-two-piece': true,
-                'halo-box': props.isActiveTurn,
+                'halo-box': canInteract,
               }"
               @click="handlePlaceButtonClick(piecePriority)"
             />
@@ -561,7 +571,7 @@ onUnmounted(() => {
           label="place new piece"
           size="small"
           severity="secondary"
-          :disabled="piecesToPlace === 0"
+          :disabled="!canInteract || piecesToPlace === 0"
           :badge="String(piecesToPlace)"
           @click="selectAction('place')"
           class="place-button-default"
@@ -573,7 +583,7 @@ onUnmounted(() => {
         :orders="allOrders"
         :events="props.state.events"
         :board="props.config.board"
-        :hovered-cell="cellHover"
+        :hovered-cell="canInteract ? cellHover : undefined"
         :handle-cell-hover="handleCellHover"
         :handle-cell-click="handleCellClick"
         :handle-piece-click="handlePieceClick"
@@ -584,7 +594,7 @@ onUnmounted(() => {
         :emphasized-piece-ids="piecesWithoutActions"
         :action-menu-items="actionMenuPerPiece"
         :targetingHints="targetingHints"
-        :disableCommandMenu="!props.isActiveTurn"
+        :disableCommandMenu="!canInteract"
       />
       <div class="order-button-group">
         <div
@@ -618,7 +628,7 @@ onUnmounted(() => {
           size="small"
           outlined
           @click="undoLastOrder()"
-          :disabled="!props.isActiveTurn"
+          :disabled="!canInteract"
           :pt="{
             icon: { style: 'font-size: 1.2rem' },
           }"
