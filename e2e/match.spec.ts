@@ -76,6 +76,10 @@ test('two guests can create, join and play a turn', async ({
 
     await page.getByText('Show extras').click();
     await expect(page.getByText(/^\s*2\/2\s*$/)).toBeVisible();
+    // the replay speed setting sits with the extras, set to fast for the tests
+    await expect(
+      page.getByRole('radio', { name: 'Fast', checked: true }),
+    ).toBeVisible();
   }
 
   // a spectator steps through the same history, presented the same way

@@ -35,6 +35,7 @@ import { useMatch } from '@/composables/useMatch';
 import { getServerURL } from '@/utils';
 import ButtonStepper from '@/components/ButtonStepper.vue';
 import HistoryControls from '@/components/HistoryControls.vue';
+import ReplaySpeedToggle from '@/components/ReplaySpeedToggle.vue';
 import { useMatchLink } from '@/composables/useMatchLink';
 import { useClerkUser } from '@/composables/useClerkUser';
 import { useUser } from '@/composables/useUser';
@@ -122,13 +123,20 @@ const updateGameState = (state: ClientState<{ G: GObject; ctx: Ctx }>) => {
 };
 matchClientOne.client.subscribe(updateGameState);
 
-const history = useMatchHistory({ gameState, route, matchClientOne });
+// like bot matches, a finished game ends on its scoring frame
+const history = useMatchHistory({
+  gameState,
+  route,
+  matchClientOne,
+  showScoringAtGameOver: true,
+});
 const {
   boardState,
   gameLastTurn,
   isActiveTurn,
   historyTurn,
   historyTurnStep,
+  turnStepCount,
   animateTurn,
   incrementHistoryStep,
   incrementHistoryTurn,
@@ -359,6 +367,7 @@ getNotificationSound(store.zugUsername).then((notificationSound) => {
     </div>
 
     <div v-if="extras">
+      <ReplaySpeedToggle />
       <div style="margin: 4px 0">
         <Button
           icon="pi pi-link"
@@ -436,7 +445,7 @@ getNotificationSound(store.zugUsername).then((notificationSound) => {
           />
           <ButtonStepper
             icon="pi pi-step-forward"
-            @click="setHistoryStep(gameLastTurn?.length || 1)"
+            @click="setHistoryStep(turnStepCount || 1)"
           />
         </span>
       </div>
