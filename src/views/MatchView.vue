@@ -21,7 +21,7 @@ import axios from 'axios';
 import BoardComponent from '@/components/BoardComponent.vue';
 import { useWindowFocus } from '@/composables/useWindowFocus';
 import { SimulChessClient } from '@/game/App';
-import type { GObject } from '@/game/Game';
+import { DEFAULT_POINTS_TO_WIN, type GObject } from '@/game/Game';
 import { store } from '@/store';
 
 import { getNotificationSound } from '@/utils/notificationSound';
@@ -31,6 +31,7 @@ import {
   stopTitleNotification,
 } from '@/utils/titleAnimation';
 import MatchInvite from '@/components/MatchInvite.vue';
+import ScoreBar, { type ScoreBarPlayer } from '@/components/ScoreBar.vue';
 import { useMatch } from '@/composables/useMatch';
 import { getServerURL } from '@/utils';
 import ButtonStepper from '@/components/ButtonStepper.vue';
@@ -43,7 +44,7 @@ import { useMatchCredentials } from '@/composables/useMatchCredentials';
 import { useMatchVisibility } from '@/composables/useMatchVisibility';
 
 const { clerkUsername } = useClerkUser();
-const { userName } = useUser();
+const { userName, userType } = useUser();
 
 const windowHasFocus = useWindowFocus();
 const toast = useToast();
@@ -246,6 +247,22 @@ const winner = computed(() => {
   return false;
 });
 
+// follows the history view, so reviewing an old turn shows the score at that point
+const displayedScore = computed(
+  () => boardState.value?.score ?? gameState.G.score,
+);
+
+const players = computed(
+  () =>
+    [0, 1].map((id) => ({
+      name: matchData.value?.[id]?.name ?? `player ${id + 1}`,
+      online: Boolean(matchData.value?.[id]?.isConnected),
+      isYou: playerID.value === id,
+      // signed-in players know their name; a guest's is random
+      tag: playerID.value === id && userType.value === 'guest' ? 'you' : '',
+    })) as [ScoreBarPlayer, ScoreBarPlayer],
+);
+
 const opponentWaiting = computed(() => {
   if (!gameState.ctx.activePlayers) {
     return false;
@@ -293,30 +310,18 @@ getNotificationSound(store.zugUsername).then((notificationSound) => {
       <p>{{ joinStatus }}</p>
     </div>
     <div class="player-info">
-      <span />
-      <span
-        :class="{
-          checked: playerID === 0,
-          status: true,
-          online: matchData && matchData[0]?.isConnected,
-        }"
+      <ScoreBar
+        :players="players"
+        :score="displayedScore"
+        :pointsToWin="DEFAULT_POINTS_TO_WIN"
+      />
+      <!-- always rendered, so entering history doesn't shift the board -->
+      <div
+        class="score-caption"
+        :style="{ visibility: isActiveTurn ? 'hidden' : 'visible' }"
       >
-        {{ matchData ? matchData[0].name : 'player 1' }}</span
-      >
-      <span class="score">
-        ({{ gameState.G.score ? gameState.G.score[0] : '?' }}) - ({{
-          gameState.G.score ? gameState.G.score[1] : '?'
-        }})
-      </span>
-      <span
-        :class="{
-          checked: playerID === 1,
-          status: true,
-          online: matchData && matchData[1]?.isConnected,
-        }"
-        >{{ matchData ? matchData[1].name : 'player 2' }}
-      </span>
-      <MatchInvite :matchID="matchID" />
+        score at turn {{ historyTurn }}, step {{ historyTurnStep }}
+      </div>
     </div>
     <div class="game-phase-text">
       <p v-if="credentialStatus === 'loading'">Loading your player...</p>
@@ -355,7 +360,7 @@ getNotificationSound(store.zugUsername).then((notificationSound) => {
       :isActiveTurn="isActiveTurn"
     />
 
-    <div class="flex justify-center items-center">
+    <div class="match-actions">
       <ToggleButton
         v-model="extras"
         size="small"
@@ -363,6 +368,7 @@ getNotificationSound(store.zugUsername).then((notificationSound) => {
         offLabel="Show extras"
         inputId="extras"
       />
+      <MatchInvite :matchID="matchID" />
     </div>
 
     <div v-if="extras">
@@ -458,33 +464,16 @@ main {
   padding: 1rem 0;
 }
 
-.player-info {
-  display: grid;
-  grid-template-columns: 1fr minmax(100px, 150px) auto minmax(100px, 150px) 1fr;
+.score-caption {
+  font-size: 0.8rem;
+  color: var(--color-text);
+}
+
+.match-actions {
+  display: flex;
   justify-content: center;
   align-items: center;
-  gap: 0.2rem;
-}
-
-.status {
-  text-overflow: ellipsis;
-  overflow: hidden;
-  padding-left: 8px;
-}
-
-.status::before {
-  content: '\25CF';
-  color: grey;
-  right: 4px;
-  position: relative;
-}
-
-.online::before {
-  color: var(--color-theme-primary);
-}
-
-.score {
-  white-space: nowrap;
+  gap: 0.5rem;
 }
 
 .info-message {
@@ -505,11 +494,6 @@ main {
   display: inline-block;
   padding: 0 0.5rem;
   font-size: 1.2rem;
-}
-
-.checked {
-  color: var(--color-theme-primary);
-  font-weight: bold;
 }
 
 .game-phase-text {
