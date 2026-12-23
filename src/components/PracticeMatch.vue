@@ -4,6 +4,7 @@ import Button from 'primevue/button';
 import BoardComponent from '@/components/BoardComponent.vue';
 import HistoryControls from '@/components/HistoryControls.vue';
 import ReplaySpeedToggle from '@/components/ReplaySpeedToggle.vue';
+import ScoreBar, { type ScoreBarPlayer } from '@/components/ScoreBar.vue';
 import { useZugClient } from '@/composables/useZugClient';
 import { useMatchHistory } from '@/composables/useMatchHistory';
 import { usePracticeBot } from '@/composables/usePracticeBot';
@@ -22,6 +23,7 @@ const props = withDefaults(
   }>(),
   { humanPlayer: 1 },
 );
+
 const emit = defineEmits<{ (e: 'new-game'): void }>();
 
 const practiceGame: ZugGameObject = {
@@ -46,6 +48,13 @@ const history = useMatchHistory({
   showScoringAtGameOver: true,
 });
 const { boardState, isActiveTurn } = history;
+
+// by seat, for the score bar
+const players = computed((): [ScoreBarPlayer, ScoreBarPlayer] => {
+  const you = { name: 'You' };
+  const bot = { name: `Bot (${props.level})` };
+  return humanID === 0 ? [you, bot] : [bot, you];
+});
 
 const humanScore = computed(() => gameState.G.score?.[humanID]);
 const botScore = computed(() => gameState.G.score?.[botID]);
@@ -73,25 +82,11 @@ const botDone = computed(
 <template>
   <div v-if="!boardState">Loading...</div>
   <div v-else>
-    <div class="player-info">
-      <span />
-      <span class="checked">You</span>
-      <span class="score"
-        >({{ humanScore ?? '?' }}) - ({{ botScore ?? '?' }})</span
-      >
-      <span>Bot ({{ level }})</span>
-      <span />
-    </div>
-
-    <div class="settings">
-      <span class="muted">First to {{ pointsToWin }}</span>
-      <Button
-        label="New game"
-        severity="secondary"
-        size="small"
-        @click="emit('new-game')"
-      />
-    </div>
+    <ScoreBar
+      :players="players"
+      :score="boardState.score ?? gameState.G.score"
+      :pointsToWin="pointsToWin"
+    />
 
     <div class="game-phase-text">
       <p v-if="result === 0" class="game-over">You win!</p>
@@ -120,39 +115,19 @@ const botDone = computed(
     />
 
     <ReplaySpeedToggle />
+
+    <div class="new-game">
+      <Button
+        label="New game"
+        severity="secondary"
+        size="small"
+        @click="emit('new-game')"
+      />
+    </div>
   </div>
 </template>
 
 <style scoped>
-.player-info {
-  display: grid;
-  grid-template-columns: 1fr minmax(100px, 150px) auto minmax(100px, 150px) 1fr;
-  justify-content: center;
-  align-items: center;
-  gap: 0.2rem;
-}
-
-.settings {
-  display: flex;
-  gap: 0.75rem;
-  justify-content: center;
-  align-items: center;
-  margin: 0.5rem 0;
-}
-
-.muted {
-  opacity: 0.7;
-}
-
-.score {
-  white-space: nowrap;
-}
-
-.checked {
-  color: var(--color-theme-primary);
-  font-weight: bold;
-}
-
 .info-message {
   color: coral;
   display: flex;
@@ -164,6 +139,11 @@ const botDone = computed(
 .game-phase-text {
   min-height: 1.6rem;
   padding: 0.2rem;
+}
+
+.new-game {
+  display: flex;
+  justify-content: center;
 }
 
 .game-over {

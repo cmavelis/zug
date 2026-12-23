@@ -47,6 +47,7 @@
 
   --color-player-one: var(--sandy-brown);
   --color-player-two: var(--vermilion);
+  --color-online: var(--green-500)
 }
 
 .player-one-piece, .player-one-piece.place-order-indicator {
