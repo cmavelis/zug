@@ -427,7 +427,12 @@ const undoLastOrder = () => {
 // fill the rest of this turn with random orders, as the easy practice bot would.
 const canFillRandomOrders = import.meta.env.DEV || store.isDebug;
 const fillRandomOrders = async () => {
-  if (typeof props.playerID !== 'number' || !props.isActiveTurn) return;
+  if (
+    typeof props.playerID !== 'number' ||
+    !props.isActiveTurn ||
+    gamePhase.value !== 'planning'
+  )
+    return;
   // loaded on demand, to keep the bot out of the match page's bundle
   const { randomPlan } = await import('@/game/bot');
   const plan = randomPlan(

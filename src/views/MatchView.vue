@@ -135,6 +135,7 @@ const {
   decrementHistoryStep,
   decrementHistoryTurn,
   setHistoryStep,
+  setHistoryTurn,
   setHistoryLastTurn,
   replayLastTurn,
 } = history;
@@ -377,7 +378,10 @@ getNotificationSound(store.zugUsername).then((notificationSound) => {
       </div>
       <div class="history-stepper-row">
         <span class="p-buttonset nowrap">
-          <ButtonStepper icon="pi pi-fast-backward" @click="historyTurn = 1" />
+          <ButtonStepper
+            icon="pi pi-fast-backward"
+            @click="setHistoryTurn(1)"
+          />
           <ButtonStepper
             icon="pi pi-step-backward"
             @click="decrementHistoryTurn()"

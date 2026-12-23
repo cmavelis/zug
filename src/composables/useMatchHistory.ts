@@ -38,8 +38,8 @@ export function useMatchHistory({
     return Boolean(
       showScoringAtGameOver &&
         gameState.ctx.gameover &&
-        turn === history.length &&
-        frames[frames.length - 2]?.events?.some((e) => e.type === 'score'),
+        turn === history?.length &&
+        frames?.[frames.length - 2]?.events?.some((e) => e.type === 'score'),
     );
   }
   /** the steps of `turn` that history navigation visits */
@@ -63,13 +63,14 @@ export function useMatchHistory({
     if (isActiveTurn.value || historyTurnStep.value <= 1) historyTurn.value--;
     historyTurnStep.value = 1;
   }
+  /** jump to the start of `turn` */
   function setHistoryTurn(turn: number) {
     stopPlayback();
     historyTurn.value = turn;
+    historyTurnStep.value = 1;
   }
   function setHistoryLastTurn() {
     setHistoryTurn(gameState.G.history.length + 1);
-    historyTurnStep.value = 1;
   }
 
   // Only one playback runs at a time: each one takes a fresh id, and a
@@ -116,22 +117,35 @@ export function useMatchHistory({
     }
     if (isCurrent()) isPlaying.value = false;
   }
-  // the game can't record a turn as seen once it's over, so track the final one
-  const finalTurnWatched = ref(false);
+  // The game records a turn as seen only while its player is still planning:
+  // not once they've ended their turn or the game is over, and never for a
+  // spectator (the move is refused, with an error). So this page also
+  // remembers the latest turn it has replayed.
+  const watchedTurn = ref(0);
+  const latestTurnWatched = computed(() => {
+    const turns = gameState.G.history?.length ?? 0;
+    return turns > 0 && watchedTurn.value >= turns;
+  });
+  function markTurnSeen() {
+    const { playerID, moves } = matchClientOne.client;
+    if (
+      playerID !== null &&
+      playerID !== undefined &&
+      !gameState.ctx.gameover &&
+      gameState.ctx.activePlayers?.[playerID] === 'planning' &&
+      !gameState.G.players?.[Number(playerID)]?.seenLatestTurn
+    ) {
+      moves.markTurnSeen();
+    }
+  }
   function replayLastTurn(
     animateTurnArgs: Omit<AnimateTurnArgs, 'startTurn'> = {},
   ) {
-    if (gameState.ctx.gameover) {
-      finalTurnWatched.value = true;
-    } else {
-      matchClientOne.client.moves.markTurnSeen();
-    }
-    setHistoryTurn(gameState.G.history.length);
-    historyTurnStep.value = 1;
-    return animateTurn({
-      startTurn: gameState.G.history.length,
-      ...animateTurnArgs,
-    });
+    const turn = gameState.G.history.length;
+    watchedTurn.value = turn;
+    markTurnSeen();
+    setHistoryTurn(turn);
+    return animateTurn({ startTurn: turn, ...animateTurnArgs });
   }
 
   const gameLastTurn = computed(() => {
@@ -206,7 +220,7 @@ export function useMatchHistory({
     historyTurn,
     historyTurnStep,
     turnStepCount,
-    finalTurnWatched,
+    latestTurnWatched,
     isPlaying,
     animateTurn,
     stopPlayback,
@@ -215,6 +229,7 @@ export function useMatchHistory({
     decrementHistoryStep,
     decrementHistoryTurn,
     setHistoryStep,
+    setHistoryTurn,
     setHistoryLastTurn,
     replayLastTurn,
   };

@@ -38,7 +38,7 @@ const buttonProps = {
 } as const;
 
 const lastTurnSeen = computed(() => {
-  if (props.history.finalTurnWatched.value || props.playerID === null) {
+  if (props.history.latestTurnWatched.value || props.playerID === null) {
     return true;
   }
   return props.gameState.G.players?.[props.playerID]?.seenLatestTurn ?? true;
