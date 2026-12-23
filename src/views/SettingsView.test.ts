@@ -11,6 +11,11 @@ import { reactive, ref } from 'vue';
 import SettingsView from '@/views/SettingsView.vue';
 import type { UserType } from '@/composables/useUser';
 import { useTurnSound } from '@/composables/useTurnSound';
+import {
+  DEFAULT_REPLAY_SPEED,
+  REPLAY_SPEED_OPTIONS,
+  useReplaySpeed,
+} from '@/composables/useReplaySpeed';
 import type { NotificationPreferences } from '@/composables/useNotificationPreferences';
 
 const userType = ref<UserType>('clerk');
@@ -133,6 +138,7 @@ class FakeAudio {
 
 beforeEach(() => {
   useTurnSound().soundEnabled.value = false;
+  useReplaySpeed().replaySpeed.value = DEFAULT_REPLAY_SPEED;
   localStorage.clear();
   vi.stubGlobal('Audio', FakeAudio);
   userType.value = 'clerk';
@@ -449,6 +455,49 @@ describe('turn sound', () => {
       userType.value = type;
       respondWith(preferences({ account: false }));
       expect(soundToggle(await mountSettings()).exists()).toBe(true);
+    },
+  );
+});
+
+describe('replay speed', () => {
+  const speedRadio = (wrapper: VueWrapper, value: string) =>
+    wrapper.find(`.replay-speed input[value="${value}"]`);
+
+  // any speed but the default
+  const otherSpeed = REPLAY_SPEED_OPTIONS.find(
+    (o) => o.value !== DEFAULT_REPLAY_SPEED,
+  )!.value;
+
+  it('starts at the default speed', async () => {
+    respondWith(preferences());
+    const wrapper = await mountSettings();
+    expect(
+      (speedRadio(wrapper, DEFAULT_REPLAY_SPEED).element as HTMLInputElement)
+        .checked,
+    ).toBe(true);
+  });
+
+  it('changes and remembers it on this device', async () => {
+    respondWith(preferences());
+    const wrapper = await mountSettings();
+
+    await speedRadio(wrapper, otherSpeed).setValue(true);
+    await flushPromises();
+    expect(useReplaySpeed().replaySpeed.value).toBe(otherSpeed);
+    expect(localStorage.getItem('zug-replay-speed')).toBe(otherSpeed);
+
+    // the default isn't stored
+    await speedRadio(wrapper, DEFAULT_REPLAY_SPEED).setValue(true);
+    await flushPromises();
+    expect(localStorage.getItem('zug-replay-speed')).toBeNull();
+  });
+
+  it.each(['guest', 'anonymous'] as const)(
+    'is available to %s visitors',
+    async (type) => {
+      userType.value = type;
+      respondWith(preferences({ account: false }));
+      expect(speedRadio(await mountSettings(), 'fast').exists()).toBe(true);
     },
   );
 });

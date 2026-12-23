@@ -11,6 +11,7 @@ import { useRouter } from 'vue-router';
 import Button from 'primevue/button';
 import { useMatchHistory } from '@/composables/useMatchHistory';
 import TutorialNav from '@/components/TutorialNav.vue';
+import HistoryControls from '@/components/HistoryControls.vue';
 import { useTutorialSolution } from '@/composables/useTutorialSolution';
 
 const router = useRouter();
@@ -45,13 +46,17 @@ const scoringText = computed(() => {
   }
   return text;
 });
-const { boardState, isActiveTurn, replayLastTurn } = useMatchHistory({
+// the turn ends the game, so its replay stops on the scoring frame
+const history = useMatchHistory({
   gameState: boardStateTwo.gameState,
   matchClientOne: boardStateTwo,
+  showScoringAtGameOver: true,
 });
-const handleReplayLastTurn = () => {
-  replayLastTurn({ stepsBeforeEnd: 2, speedInMs: 1000 });
-};
+const { boardState, isActiveTurn } = history;
+// however the turn ended (on the board or by "Show solution"), play it back
+watch(gameOver, (over) => {
+  if (over) history.replayLastTurn();
+});
 
 const { showSolution, handleShowSolution } = useTutorialSolution(
   boardStateTwo,
@@ -69,11 +74,6 @@ const { showSolution, handleShowSolution } = useTutorialSolution(
   <section class="layout">
     <div class="p-buttonset">
       <Button
-        @click="handleReplayLastTurn()"
-        label="Animate turn"
-        :disabled="!gameOver"
-      />
-      <Button
         @click="router.go(0)"
         label="Reset tutorial"
         :disabled="!gameOver"
@@ -90,7 +90,11 @@ const { showSolution, handleShowSolution } = useTutorialSolution(
       :playerID="boardStateTwo.playerID.value"
       :showOrders="boardStateTwo.showOrders.value"
       :isActiveTurn="isActiveTurn"
-      :endTurnCallback="handleReplayLastTurn"
+    />
+    <HistoryControls
+      :history="history"
+      :gameState="boardStateTwo.gameState"
+      :playerID="boardStateTwo.playerID.value"
     />
     <section v-if="showSolution" class="md-content">
       <SolutionContent></SolutionContent>

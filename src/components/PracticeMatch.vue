@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, ref, toRef } from 'vue';
+import { computed, toRef } from 'vue';
 import Button from 'primevue/button';
 import BoardComponent from '@/components/BoardComponent.vue';
-import ButtonStepper from '@/components/ButtonStepper.vue';
+import HistoryControls from '@/components/HistoryControls.vue';
+import ReplaySpeedToggle from '@/components/ReplaySpeedToggle.vue';
 import { useZugClient } from '@/composables/useZugClient';
 import { useMatchHistory } from '@/composables/useMatchHistory';
 import { usePracticeBot } from '@/composables/usePracticeBot';
@@ -39,29 +40,12 @@ const bot = useZugClient(String(botID) as '0' | '1', practiceGame, matchID);
 const { thinking } = usePracticeBot(bot, toRef(props, 'level'));
 
 const { gameState } = human;
-const {
-  boardState,
-  isActiveTurn,
-  historyTurn,
-  historyTurnStep,
-  turnStepCount,
-  incrementHistoryStep,
-  decrementHistoryStep,
-  setHistoryLastTurn,
-  replayLastTurn,
-} = useMatchHistory({
+const history = useMatchHistory({
   gameState,
   matchClientOne: human,
   showScoringAtGameOver: true,
 });
-
-const hasHistory = computed(() => (gameState.G.history?.length ?? 0) > 0);
-const historyLabel = computed(() => {
-  if (!isActiveTurn.value) {
-    return `Turn ${historyTurn.value}, step ${historyTurnStep.value}/${turnStepCount.value}`;
-  }
-  return gameState.ctx.gameover ? 'End of game' : 'Current turn';
-});
+const { boardState, isActiveTurn } = history;
 
 const humanScore = computed(() => gameState.G.score?.[humanID]);
 const botScore = computed(() => gameState.G.score?.[botID]);
@@ -81,17 +65,6 @@ useBotMatchTracking({
     () => gameState.G.score && { 0: humanScore.value, 1: botScore.value },
   ),
 });
-// the game can't record a turn as seen once it's over, so track the final one
-const finalTurnWatched = ref(false);
-const replay = () => {
-  if (result.value !== undefined) finalTurnWatched.value = true;
-  replayLastTurn();
-};
-const lastTurnSeen = computed(
-  () =>
-    finalTurnWatched.value ||
-    (gameState.G.players?.[humanID]?.seenLatestTurn ?? true),
-);
 const botDone = computed(
   () => gameState.ctx.activePlayers?.[botID] === 'resolution',
 );
@@ -140,38 +113,13 @@ const botDone = computed(
       :isActiveTurn="isActiveTurn && result === undefined"
     />
 
-    <div class="history-controls">
-      <span class="history-label">{{ historyLabel }}</span>
-      <div class="history-buttons">
-        <ButtonStepper
-          icon="pi pi-caret-left"
-          aria-label="Back one step"
-          :disabled="!hasHistory || (historyTurn <= 1 && historyTurnStep <= 1)"
-          @click="decrementHistoryStep()"
-        />
-        <Button
-          label="Replay last turn"
-          icon="pi pi-replay"
-          size="small"
-          :outlined="lastTurnSeen"
-          :class="{ unseen: !lastTurnSeen }"
-          :disabled="!hasHistory"
-          @click="replay()"
-        />
-        <ButtonStepper
-          icon="pi pi-caret-right"
-          aria-label="Forward one step"
-          :disabled="isActiveTurn"
-          @click="incrementHistoryStep()"
-        />
-        <ButtonStepper
-          icon="pi pi-fast-forward"
-          aria-label="Go to current turn"
-          :disabled="isActiveTurn"
-          @click="setHistoryLastTurn()"
-        />
-      </div>
-    </div>
+    <HistoryControls
+      :history="history"
+      :gameState="gameState"
+      :playerID="humanID"
+    />
+
+    <ReplaySpeedToggle />
   </div>
 </template>
 
@@ -216,24 +164,6 @@ const botDone = computed(
 .game-phase-text {
   min-height: 1.6rem;
   padding: 0.2rem;
-}
-
-.history-controls {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.25rem;
-  margin-top: 0.75rem;
-}
-
-.history-buttons {
-  display: flex;
-  gap: 0.5rem;
-  align-items: center;
-}
-
-.history-label {
-  opacity: 0.7;
 }
 
 .game-over {
