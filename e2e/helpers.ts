@@ -10,6 +10,10 @@ import {
   REPLAY_SPEED_STORAGE_KEY,
 } from '../src/composables/useReplaySpeed';
 
+// same as WELCOME_STORAGE_KEY in src/composables/useWelcome.ts, which can't be
+// imported here because it needs the app's path aliases
+const WELCOME_STORAGE_KEY = 'zug-welcome-dismissed';
+
 // testing a deploy: use the real Clerk; locally/CI there are no Clerk keys
 export const isRemote = Boolean(process.env.BASE_URL);
 
@@ -29,7 +33,10 @@ const IGNORED_ERRORS = [
  * Call `assertNoErrors()` at the end of a test; the `page` fixture below
  * does that automatically.
  */
-export const instrumentContext = async (context: BrowserContext) => {
+export const instrumentContext = async (
+  context: BrowserContext,
+  { firstVisit = false } = {},
+) => {
   if (!isRemote) {
     // the app then runs signed-out and uses guest accounts
     await context.route(
@@ -48,6 +55,16 @@ export const instrumentContext = async (context: BrowserContext) => {
     },
     [REPLAY_SPEED_STORAGE_KEY, 'fast'] as const,
   );
+  if (!firstVisit) {
+    // go straight to the lobby rather than the welcome page
+    await context.addInitScript((key) => {
+      try {
+        localStorage.setItem(key, 'yes');
+      } catch {
+        // frames without storage
+      }
+    }, WELCOME_STORAGE_KEY);
+  }
   const errors: string[] = [];
   const watchPage = (page: Page) => {
     page.on('pageerror', (error) => {
@@ -70,10 +87,14 @@ export const instrumentContext = async (context: BrowserContext) => {
   };
 };
 
-export const test = base.extend<{ errorCheck: void }>({
+export const test = base.extend<{ firstVisit: boolean; errorCheck: void }>({
+  // true: the browser hasn't dismissed the welcome page
+  firstVisit: [false, { option: true }],
   errorCheck: [
-    async ({ context }, use) => {
-      const { assertNoErrors } = await instrumentContext(context);
+    async ({ context, firstVisit }, use) => {
+      const { assertNoErrors } = await instrumentContext(context, {
+        firstVisit,
+      });
       await use();
       assertNoErrors();
     },
