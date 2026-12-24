@@ -32,7 +32,7 @@ export function usePracticeBot(
         } finally {
           thinking.value = false;
         }
-      }, 50);
+      }, 5000);
     },
     { immediate: true },
   );
