@@ -42,3 +42,17 @@ test('following another link also dismisses the welcome page', async ({
     page.getByRole('heading', { name: 'Matches Lobby' }),
   ).toBeVisible();
 });
+
+test('small screens get a hint that the buttons are further down', async ({
+  page,
+}) => {
+  // about what's left of a phone screen under the browser's bars
+  await page.setViewportSize({ width: 375, height: 550 });
+  await page.goto('/');
+  const hint = page.getByRole('button', { name: 'Start playing' });
+  const tutorial = page.getByRole('link', { name: 'Try the tutorial' });
+  await expect(tutorial).not.toBeInViewport();
+  await hint.click();
+  await expect(tutorial).toBeInViewport();
+  await expect(hint).toBeHidden();
+});

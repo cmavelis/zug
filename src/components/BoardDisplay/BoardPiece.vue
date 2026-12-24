@@ -60,7 +60,7 @@ const styleObject = computed(() => {
   align-items: center;
   justify-content: center;
   z-index: 1; /* below the order overlay */
-  transition: transform 0.5s ease-out;
+  transition: transform var(--piece-move-duration, 0.5s) ease-out;
   font-size: medium;
   font-weight: bold;
 }

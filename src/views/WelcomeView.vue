@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { watch } from 'vue';
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { RouterLink, onBeforeRouteLeave, useRouter } from 'vue-router';
 
 import { dismissWelcome, useAccountWelcome } from '@/composables/useWelcome';
-import ExampleBoard from '@/views/howtoplay/ExampleBoard.vue';
+import ExampleTurn from '@/components/ExampleTurn.vue';
 
 const router = useRouter();
 const { accountDismissed } = useAccountWelcome();
@@ -20,22 +20,50 @@ watch(
   },
   { immediate: true },
 );
+
+// on small screens the buttons start below the fold, with nothing to suggest
+// there's more, so point to them until they've been on screen
+const actions = ref<HTMLElement>();
+const showScrollHint = ref(false);
+let observer: IntersectionObserver | undefined;
+onMounted(() => {
+  observer = new IntersectionObserver(
+    ([entry]) => {
+      showScrollHint.value = !entry.isIntersecting;
+      if (entry.isIntersecting) observer?.disconnect();
+    },
+    { threshold: 0.5 },
+  );
+  if (actions.value) observer.observe(actions.value);
+});
+onBeforeUnmount(() => observer?.disconnect());
+
+const scrollToActions = () => {
+  const reduceMotion = window.matchMedia(
+    '(prefers-reduced-motion: reduce)',
+  ).matches;
+  actions.value?.scrollIntoView({
+    behavior: reduceMotion ? 'auto' : 'smooth',
+    block: 'center',
+  });
+};
 </script>
 
 <template>
   <main class="welcome">
-    <h1>Welcome to zug</h1>
+    <h1>Welcome to zug!</h1>
     <p>
-      A small chess-like game where both players simultaneously plan how all
-      their pieces should move
+      <em>
+        A small chess-like game where both players simultaneously plan how all
+        their pieces should move.</em
+      >
+      <br />
+      <br />
+      Challenge a friend and puzzle over moves throughout the week, or go
+      head-to-head in one sitting.
     </p>
-    <ExampleBoard />
-    <ul>
-      <li>Secretly plan an action for each of your pieces: move or push.</li>
-      <li>Both players' actions play out together, in priority order.</li>
-      <li>Get your pieces to the opponent's back row to score.</li>
-    </ul>
-    <div class="actions">
+    <ExampleTurn />
+    <div ref="actions" class="actions">
       <RouterLink class="p-button p-component" to="/tutorial/1">
         Try the tutorial
       </RouterLink>
@@ -53,6 +81,15 @@ watch(
         Go to matches
       </RouterLink>
     </div>
+    <button
+      v-if="showScrollHint"
+      type="button"
+      class="scroll-hint"
+      @click="scrollToActions"
+    >
+      Start playing
+      <i class="pi pi-chevron-down" aria-hidden="true" />
+    </button>
   </main>
 </template>
 
@@ -67,17 +104,39 @@ watch(
   text-align: center;
 }
 
-ul {
-  margin: 0;
-  padding-left: 1.5rem;
-  font-size: 1.15rem;
-  text-align: left;
-}
-
 .actions {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
   gap: 0.75rem;
+}
+
+.scroll-hint {
+  position: fixed;
+  bottom: calc(1rem + env(safe-area-inset-bottom));
+  right: 1rem; /* clear of the example's centered play button */
+  z-index: 10; /* above the board's pieces */
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--color-theme-primary);
+  border-radius: 2rem;
+  background-color: var(--color-background);
+  color: var(--color-theme-primary);
+  font: inherit;
+  cursor: pointer;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .scroll-hint i {
+    animation: nudge 1.5s ease-in-out infinite;
+  }
+}
+
+@keyframes nudge {
+  50% {
+    transform: translateY(4px);
+  }
 }
 </style>
