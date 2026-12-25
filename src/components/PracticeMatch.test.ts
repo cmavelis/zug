@@ -19,10 +19,16 @@ import {
   useReplaySpeed,
 } from '@/composables/useReplaySpeed';
 import type * as ZugClientModule from '@/composables/useZugClient';
+import type * as ConstantsModule from '@/constants';
 
 type ZugClient = ReturnType<typeof ZugClientModule.useZugClient>;
 const clients = vi.hoisted(() => [] as ZugClient[]);
 
+// don't wait out the bot's thinking time every turn
+vi.mock('@/constants', async (importOriginal) => ({
+  ...(await importOriginal<typeof ConstantsModule>()),
+  BOT_THINKING_MS: 50,
+}));
 // tracking talks to Clerk and the server
 vi.mock('@/composables/useBotMatchTracking', () => ({
   useBotMatchTracking: () => {},

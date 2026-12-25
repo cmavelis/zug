@@ -10,6 +10,7 @@ import Logo from '@/assets/logo.svg';
 import { useClerkUser } from '@/composables/useClerkUser';
 import { useUser } from '@/composables/useUser';
 import { usePushSubscriptionSync } from '@/composables/usePushNotifications';
+import { useWelcomeSync } from '@/composables/useWelcome';
 import { signUpRedirectUrl } from '@/utils/signUp';
 
 const squareSize = BOARD_PIXEL_SIZE + 'px';
@@ -20,6 +21,7 @@ root.style.setProperty('--square-size', squareSize);
 useClerkUser();
 const { userName, userType } = useUser();
 usePushSubscriptionSync();
+useWelcomeSync();
 const router = useRouter();
 const clerk = useClerk();
 
@@ -52,7 +54,7 @@ const toggleAccountMenu = (event: Event) => accountMenu.value?.toggle(event);
     <div class="wrapper">
       <nav>
         <RouterLink to="/"><Logo class="logo"></Logo></RouterLink>
-        <RouterLink to="/how-to-play">How To Play</RouterLink>
+        <RouterLink to="/how-to-play">Learn</RouterLink>
         <RouterLink to="/about">About</RouterLink>
         <span v-if="userName">{{ userName }}</span>
 

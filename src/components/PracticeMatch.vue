@@ -94,7 +94,7 @@ const botDone = computed(
       <p v-else-if="result === -1" class="game-over">It's a tie!</p>
       <p v-else-if="thinking" class="info-message">Bot is thinking...</p>
       <p v-else-if="botDone" class="info-message">
-        The bot has its orders in. Your move.
+        The bot has chosen its actions.
       </p>
     </div>
 

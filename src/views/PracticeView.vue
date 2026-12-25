@@ -42,7 +42,7 @@ const backToSetup = () => (gameKey.value = 0);
     />
     <section v-else class="setup">
       <h1>Practice</h1>
-      <p>Play a local game against a bot.</p>
+      <p>Play a game against a bot.</p>
       <div class="config-item">
         <span>Bot difficulty</span>
         <SelectButton

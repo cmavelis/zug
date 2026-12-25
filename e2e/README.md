@@ -9,12 +9,14 @@ Playwright tests against the production build served by the real server
 | `practice.spec.ts`  | A turn against the bot, then the history controls below the board     |
 | `tutorials.spec.ts` | Tutorials 1 and 2 solved by clicking through the board UI             |
 | `pages.spec.ts`     | Lobby, How To Play, About load                                        |
+| `welcome.spec.ts`   | First visits get the welcome page until it's dismissed                |
 
 Every test fails on an uncaught error or `console.error` in the browser (see
 `IGNORED_ERRORS` in `helpers.ts` for the exceptions). Clerk is blocked, so the
 app runs signed out and players are guests. Every browser context starts with
 the replay speed set to Fast, so watching a replay doesn't use up the test's
-time; `instrumentContext` in `helpers.ts` sets it.
+time, and with the welcome page dismissed (unless a spec sets `firstVisit`);
+`instrumentContext` in `helpers.ts` sets both.
 
 Component-level render tests for the board live next to it, in
 `src/components/BoardComponent.test.ts` (`npm test`).
