@@ -18,7 +18,7 @@ test('a first visit shows the welcome page until it is dismissed @smoke', async 
   await page.goto('/');
   await expect(welcome).toBeVisible();
 
-  await page.getByRole('link', { name: 'Go to matches' }).click();
+  await page.getByRole('link', { name: 'Find a match' }).click();
   const lobby = page.getByRole('heading', { name: 'Matches Lobby' });
   await expect(lobby).toBeVisible();
   // leaving mid-request would log an error, so let the match list load
@@ -50,9 +50,11 @@ test('small screens get a hint that the buttons are further down', async ({
   await page.setViewportSize({ width: 375, height: 550 });
   await page.goto('/');
   const hint = page.getByRole('button', { name: 'Start playing' });
-  const tutorial = page.getByRole('link', { name: 'Try the tutorial' });
-  await expect(tutorial).not.toBeInViewport();
+  const learn = page.getByRole('link', { name: 'Learn the game' });
+  // a missing link would also count as not in the viewport
+  await expect(learn).toBeVisible();
+  await expect(learn).not.toBeInViewport();
   await hint.click();
-  await expect(tutorial).toBeInViewport();
+  await expect(learn).toBeInViewport();
   await expect(hint).toBeHidden();
 });
