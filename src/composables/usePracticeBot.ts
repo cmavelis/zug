@@ -1,5 +1,6 @@
 import { ref, watch, type Ref } from 'vue';
 import type { useZugClient } from '@/composables/useZugClient';
+import { BOT_THINKING_MS } from '@/constants';
 import { chooseTurnOrders, type BotLevel } from '@/game/bot';
 
 /**
@@ -23,7 +24,7 @@ export function usePracticeBot(
       lastTurnPlayed = ctx.turn;
       thinking.value = true;
 
-      // let the UI paint "thinking..." before the (blocking) search
+      // also lets the UI paint "thinking..." before the (blocking) search
       setTimeout(() => {
         try {
           const orders = chooseTurnOrders(G, botID, level.value);
@@ -32,7 +33,7 @@ export function usePracticeBot(
         } finally {
           thinking.value = false;
         }
-      }, 5000);
+      }, BOT_THINKING_MS);
     },
     { immediate: true },
   );
