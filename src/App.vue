@@ -54,7 +54,7 @@ const toggleAccountMenu = (event: Event) => accountMenu.value?.toggle(event);
     <div class="wrapper">
       <nav>
         <RouterLink to="/"><Logo class="logo"></Logo></RouterLink>
-        <RouterLink to="/how-to-play">How To Play</RouterLink>
+        <RouterLink to="/how-to-play">Learn</RouterLink>
         <RouterLink to="/about">About</RouterLink>
         <span v-if="userName">{{ userName }}</span>
 

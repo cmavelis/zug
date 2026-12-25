@@ -64,8 +64,8 @@ const scrollToActions = () => {
     </p>
     <ExampleTurn />
     <div ref="actions" class="actions">
-      <RouterLink class="p-button p-component" to="/tutorial/1">
-        Try the tutorial
+      <RouterLink class="p-button p-component" to="/how-to-play">
+        Learn the game
       </RouterLink>
       <RouterLink
         class="p-button p-component p-button-secondary"
@@ -78,7 +78,7 @@ const scrollToActions = () => {
         :to="{ name: 'home' }"
         replace
       >
-        Go to matches
+        Find a match
       </RouterLink>
     </div>
     <button
