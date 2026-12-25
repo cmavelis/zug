@@ -1,10 +1,11 @@
-/** for zugzwang game
+/** move validators for zugzwang game
  */
 import type { Piece } from '@/game/pieces';
 import type {
   MoveDiagonalOrder,
   MoveStraightOrder,
   Order,
+  Orders,
   OrderTypes,
   PlaceOrder,
 } from '@/game/orders';
@@ -39,6 +40,25 @@ interface MoveConfig {
 }
 
 export type ConfigOrderType = Exclude<OrderTypes, 'defend'>;
+
+/** each of these order types may be used at most once per player per turn */
+export const ONE_PER_TURN_ORDER_TYPES: ReadonlySet<OrderTypes> = new Set([
+  'move-straight',
+  'move-diagonal',
+  'push-straight',
+  'push-diagonal',
+]);
+
+/** whether `type` can still be ordered, given the player's queued orders */
+export function isOrderTypeAvailable(
+  type: OrderTypes,
+  queuedOrders: Orders = [],
+): boolean {
+  return (
+    !ONE_PER_TURN_ORDER_TYPES.has(type) ||
+    !queuedOrders.some((o) => o.type === type)
+  );
+}
 
 const ORDER_CONFIG: {
   [T in ConfigOrderType]: MoveConfig;
@@ -77,7 +97,10 @@ const ORDER_CONFIG: {
 
 export function isValidOrder(pieceOwner: 0 | 1, order: Order): boolean {
   const config = ORDER_CONFIG[order.type as ConfigOrderType];
-  const { shape, xAllowed, yAllowed } = config;
+  const { shape } = config;
+  // copy: the straight branch below appends to these, and must not mutate ORDER_CONFIG
+  const xAllowed = config.xAllowed && [...config.xAllowed];
+  const yAllowed = config.yAllowed && [...config.yAllowed];
 
   const yRelative = order.toTarget.y;
   const yChange = pieceOwner === 0 ? yRelative : -yRelative;
@@ -192,9 +215,11 @@ export function getValidSquaresForOrder({
       rawVectors.push({ x: 0, y: playerID === 0 ? y : -y }),
     );
 
-    const translatedVectors = rawVectors.map((vector) => {
-      return addDisplacement(vector, origin);
-    });
+    // a 0 in xAllowed/yAllowed (e.g. move-straight's xAllowed: [0]) yields a
+    // zero vector, which would target the acting piece's own square
+    const translatedVectors = rawVectors
+      .filter((vector) => vector.x !== 0 || vector.y !== 0)
+      .map((vector) => addDisplacement(vector, origin));
 
     return translatedVectors;
   }
@@ -223,4 +248,63 @@ export function getValidSquaresForOrder({
     });
   });
   return allCoords;
+}
+
+export interface TurnValidationResult {
+  canEndTurn: boolean;
+  errorMessage?: string;
+}
+
+export function validateTurnEnd(
+  playerID: number,
+  orders: { [playerID: number]: Orders },
+  pieces: Piece[],
+  expectedTotalOrders: { [i: number]: number } = { 0: 4, 1: 4 },
+): TurnValidationResult {
+  const playerOrders = orders[playerID] || [];
+
+  // Get the number of pieces the player currently has on the board
+  const currentPieces = pieces.filter((p) => p.owner === playerID).length;
+
+  // Calculate how many move/push orders the player has
+  const moveOrders = playerOrders.filter((o) => o.type !== 'place').length;
+
+  // Check if they have the right number of total orders
+  if (playerOrders.length < expectedTotalOrders[playerID]) {
+    return {
+      canEndTurn: false,
+    };
+  }
+
+  // Check if move orders don't exceed current pieces
+  if (moveOrders > currentPieces) {
+    return {
+      canEndTurn: false,
+    };
+  }
+
+  // Check if all existing pieces have orders (if they have pieces)
+  if (currentPieces > 0) {
+    const orderedPieceIds = new Set(
+      playerOrders
+        .filter((o) => o.type !== 'place')
+        .map((o) => o.sourcePieceId),
+    );
+    const piecesWithoutOrders = pieces
+      .filter((p) => p.owner === playerID)
+      .filter((p) => !orderedPieceIds.has(p.id));
+
+    if (piecesWithoutOrders.length > 0) {
+      return {
+        canEndTurn: false,
+        errorMessage: `Pieces ${piecesWithoutOrders
+          .map((p) => p.id)
+          .join(', ')} don't have actions`,
+      };
+    }
+  }
+
+  return {
+    canEndTurn: true,
+  };
 }

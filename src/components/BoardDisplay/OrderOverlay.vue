@@ -91,6 +91,13 @@ const lineColor = computed(() => {
       r="10"
       :fill="lineColor"
     ></circle>
+    <text
+      v-if="points !== null && props.order.type === 'score'"
+      :x="points.x1 + svgOffset - 25"
+      :y="points.y1 + svgOffset - 20"
+      font-weight="700"
+      >SCORE!</text
+    >
   </g>
 </template>
 
@@ -101,5 +108,8 @@ circle {
 .order {
   pointer-events: none;
   position: absolute;
+}
+text {
+  fill: white;
 }
 </style>

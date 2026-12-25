@@ -1,30 +1,44 @@
 import type { Game } from 'boardgame.io';
 import { INVALID_MOVE } from 'boardgame.io/core';
-import { isEqual, shuffle, random } from 'lodash';
 
-import fairBoards from './setup/fair-boards.json';
-import { createPiece, type Piece } from '@/game/pieces';
+import { type Piece } from '@/game/pieces';
 import type { Order, Orders } from '@/game/orders';
 import { orderResolver } from '@/game/orders';
 import type { Coordinates } from '@/game/common';
-import { isValidOrder } from '@/game/zugzwang/validators';
+import { isOrderTypeAvailable, isValidOrder } from '@/game/zugzwang/validators';
+import { validateTurnEnd } from '@/game/zugzwang/validators';
 import type { ZugConfig as CommonGameConfig } from '@/game/zugzwang/config';
 import { stripSecrets } from '@/game/common';
-import { DEFAULT_ZUG_CONFIG } from '@/game/zugzwang/config';
+import { gameSetup } from '@/game/zugzwang/gameSetup';
+
+type PiecesToPlace = { [playerID: number]: number[] };
 
 export interface GameSetupData {
   config: Partial<CommonGameConfig>;
   empty?: boolean;
+  piecesToPlace?: PiecesToPlace;
+  initialState?: {
+    boardNotation?: string;
+    orderNotation?: string; // only works in conjunction with custom board setup
+  };
+}
+
+export interface ZugConfig extends CommonGameConfig {
+  board: Coordinates;
 }
 
 export interface GameState {
-  config: CommonGameConfig & {
-    board: Coordinates;
-  };
+  config: ZugConfig;
   cells: Array<null | number>;
   orders: { [playerID: number]: Orders };
   pieces: Piece[];
-  piecesToPlace?: { [playerID: number]: number[] }; // optional key for back-compat
+  piecesToPlace?: PiecesToPlace; // optional key for back-compat
+  players?: {
+    // optional key for back-compat
+    [playerID: number]: {
+      seenLatestTurn: boolean;
+    };
+  };
   score: { [playerID: number]: number };
   events?: GameEvent[];
 }
@@ -37,98 +51,14 @@ export interface GameEvent {
 export type GameStateHistory = Omit<GameState, 'config'>;
 
 export type GObject = {
-  history: Omit<GameState, 'config'>[][];
+  history: GameStateHistory[][];
 } & GameState;
 
-let hostname: any;
-let port: any;
-let empty = false;
-if (typeof window !== 'undefined' && window?.location) {
-  hostname = window.location.hostname;
-  port = window.location.port;
+export type ZugGameObject = Game<GObject>;
 
-  const queryString = window.location.search; // Returns:'?q=123'
-  const params = new URLSearchParams(queryString);
-  empty = Boolean(params.get('empty'));
-}
-
-export const SimulChess: Game<GObject> = {
+export const SimulChess: ZugGameObject = {
   name: 'zug',
-  setup: (_, setupData: GameSetupData) => {
-    const board = { x: 4, y: 4 };
-    const initialGame = {
-      config: {
-        board,
-        ...DEFAULT_ZUG_CONFIG,
-        ...setupData.config,
-      },
-      cells: Array(board.x * board.y).fill(null),
-      pieces: [],
-      orders: { 0: [], 1: [] },
-      history: [],
-      score: { 0: 0, 1: 0 },
-    };
-
-    if (setupData?.empty || empty) {
-      return initialGame;
-    }
-    if (hostname === 'localhost' && port === '5173') {
-      [0, 1, 2].forEach((x) =>
-        createPiece({
-          G: initialGame,
-          pieceToCreate: { owner: 0, position: { x, y: 0 } },
-        }),
-      );
-
-      [0, 1, 2].forEach((x) =>
-        createPiece({
-          G: initialGame,
-          pieceToCreate: { owner: 1, position: { x, y: 2 } },
-        }),
-      );
-      createPiece({
-        G: initialGame,
-        pieceToCreate: { owner: 1, position: { x: 3, y: 3 } },
-      });
-    } else {
-      const {
-        startingPiecePriorities,
-        useFairStartingBoard,
-        piecePriorityOptions,
-      } = setupData.config;
-      let p1PiecePriorities: number[] = [];
-      let p2PiecePriorities: number[] = [];
-      if (
-        useFairStartingBoard &&
-        isEqual(piecePriorityOptions, DEFAULT_ZUG_CONFIG.piecePriorityOptions)
-      ) {
-        const startingBoard = fairBoards[random(0, fairBoards.length)];
-        p1PiecePriorities = startingBoard[0];
-        p2PiecePriorities = startingBoard[1];
-      } else {
-        p1PiecePriorities = shuffle(startingPiecePriorities);
-        p2PiecePriorities = shuffle(startingPiecePriorities);
-      }
-
-      [0, 1, 2, 3].forEach((x, i) =>
-        createPiece({
-          G: initialGame,
-          pieceToCreate: { owner: 0, position: { x, y: 0 } },
-          forcedPriority: p1PiecePriorities[i],
-        }),
-      );
-
-      [0, 1, 2, 3].forEach((x, i) =>
-        createPiece({
-          G: initialGame,
-          pieceToCreate: { owner: 1, position: { x, y: 3 } },
-          forcedPriority: p2PiecePriorities[i],
-        }),
-      );
-    }
-
-    return initialGame;
-  },
+  setup: gameSetup,
 
   // `playerID` could also be null or undefined for spectators.
   playerView: ({ G, playerID }) => {
@@ -175,11 +105,16 @@ export const SimulChess: Game<GObject> = {
                 if (!isValidOrder(movedPiece.owner, order)) {
                   return INVALID_MOVE;
                 }
+
+                // one of each move/push type per turn
+                if (!isOrderTypeAvailable(order.type, G.orders[playerNumber])) {
+                  return INVALID_MOVE;
+                }
               }
 
               G.orders[playerNumber].push(order);
             },
-            // Prevents the move counting towards a player’s number of moves.
+            // Prevents the move counting towards a player's number of moves.
             noLimit: true,
           },
           removeLastOrder: {
@@ -200,6 +135,40 @@ export const SimulChess: Game<GObject> = {
             },
             noLimit: true,
           },
+          markTurnSeen: {
+            move: ({ G, playerID }: { G: GameState; playerID: string }) => {
+              if (G.players) {
+                G.players[Number(playerID)].seenLatestTurn = true;
+              }
+            },
+          },
+          endTurn: {
+            move: ({
+              G,
+              playerID,
+              events,
+            }: {
+              G: GameState;
+              playerID: string;
+              events: any;
+            }) => {
+              const playerNumber = +playerID;
+
+              const validation = validateTurnEnd(
+                playerNumber,
+                G.orders,
+                G.pieces,
+                G.config?.expectedNumberOrders,
+              );
+
+              if (!validation.canEndTurn) {
+                return INVALID_MOVE;
+              }
+
+              // If validation passes, end the stage and move to resolution
+              events.endStage();
+            },
+          },
         },
         next: 'resolution',
       },
@@ -215,7 +184,15 @@ export const SimulChess: Game<GObject> = {
     },
     onEnd: ({ G }) => {
       try {
-        return orderResolver({ G });
+        // process all actions from players
+        const newG = orderResolver({ G });
+        // mark that all players haven't seen the new result
+        for (const i in [0, 1]) {
+          if (newG.players) {
+            newG.players[i].seenLatestTurn = false;
+          }
+        }
+        return newG;
       } catch (e) {
         console.error(e);
       }
@@ -224,21 +201,27 @@ export const SimulChess: Game<GObject> = {
 
   moves: {},
 
-  endIf: ({ G }) => {
-    const gameTo = 4;
-    const p1Score = G.score[0];
-    const p2Score = G.score[1];
-    if (p1Score >= gameTo && p2Score >= gameTo) {
-      if (p1Score === p2Score) {
-        return { winner: -1 }; // TIE!
-      }
-      return { winner: p1Score > p2Score ? 0 : 1 };
-    }
-    if (p1Score >= gameTo) {
-      return { winner: 0 };
-    }
-    if (p2Score >= gameTo) {
-      return { winner: 1 };
-    }
-  },
+  endIf: ({ G }) => scoreWinner(G, DEFAULT_POINTS_TO_WIN),
 };
+
+export const DEFAULT_POINTS_TO_WIN = 4;
+
+/** the game result once either player reaches `gameTo` points */
+export function scoreWinner(G: GObject, gameTo: number) {
+  const p1Score = G.score[0];
+  const p2Score = G.score[1];
+  if (p1Score >= gameTo && p2Score >= gameTo) {
+    if (p1Score === p2Score) {
+      return { winner: -1 }; // TIE!
+    }
+    return { winner: p1Score > p2Score ? 0 : 1 };
+  }
+  if (p1Score >= gameTo) {
+    return { winner: 0 };
+  }
+  if (p2Score >= gameTo) {
+    return { winner: 1 };
+  }
+}
+
+export const zugGameDefinition = SimulChess;

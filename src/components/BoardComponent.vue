@@ -2,11 +2,12 @@
 import { computed, ref, onMounted, onUnmounted, watch } from 'vue';
 import type { Ref } from 'vue';
 import type { _ClientImpl } from 'boardgame.io/dist/types/src/client/client';
+import type { Ctx } from 'boardgame.io';
 import Button from 'primevue/button';
 
 import { BoardDisplayV2 as BoardDisplay } from '@/components/BoardDisplay';
 import PlaceButton from '@/components/BoardComponentPlaceButton.vue';
-import type { GameState } from '@/game/Game';
+import type { GameState, GameStateHistory, ZugConfig } from '@/game/Game';
 import type { Order, OrderTypes } from '@/game/orders';
 import {
   arrayToCoordinates,
@@ -23,14 +24,20 @@ import {
 } from '@/game/zugzwang/validators';
 import { store } from '@/store';
 import type { MenuItem } from 'primevue/menuitem';
+import { validateTurnEnd } from '@/game/zugzwang/validators';
+import { iconClassesMap } from '@/utils/iconClasses';
 
 const NUMBER_PIECES = 4;
 
 interface BoardProps {
   client: _ClientImpl<GameState>;
-  state: { G: GameState; ctx: any };
-  playerID: number;
+  state: GameStateHistory;
+  ctx: Ctx;
+  config: ZugConfig;
+  playerID: number | null; // null for spectator
   showOrders: boolean;
+  isActiveTurn: boolean;
+  endTurnCallback?: () => void;
 }
 
 const selectedPiece: Ref<undefined | number> = ref(undefined);
@@ -40,26 +47,64 @@ const endTurnMessage = ref('');
 const pieceToPlace = ref(0);
 
 const props = defineProps<BoardProps>();
-const flatOrders = computed(() => props.state.G.orders[props.playerID] || []);
+const flatOrders = computed((): Order[] =>
+  typeof props.playerID === 'number' && props.state.orders[props.playerID]
+    ? props.state.orders[props.playerID]
+    : [],
+);
+const allOrders = computed(() => {
+  let orders: Order[] = [];
+  for (let i of [0, 1]) {
+    if (props.state.orders[i]) {
+      orders = orders.concat(props.state.orders[i]);
+    }
+  }
+
+  return orders;
+});
+
 const actionsUsed = computed(() => flatOrders.value.map((order) => order.type));
+// # of pieces to place
 const piecesToPlace = computed(
   () =>
-    getNumberPiecesMissing(props.state.G, props.playerID) -
-    flatOrders.value.filter((order) => order.type === 'place').length,
+    (typeof props.playerID === 'number'
+      ? getNumberPiecesMissing(props.state, props.playerID)
+      : 0) - flatOrders.value.filter((order) => order.type === 'place').length,
 );
+// the board takes input only on the live turn of an unfinished game: not
+// while viewing history, and not once the game is over
+const canInteract = computed(() => props.isActiveTurn && !props.ctx.gameover);
+watch(canInteract, (can) => {
+  if (!can) clearAction();
+});
 const gamePhase = computed(() => {
-  if (props.state.ctx.activePlayers) {
-    return props.state.ctx.activePlayers[props.playerID] || '?';
+  if (props.ctx.activePlayers && typeof props.playerID === 'number') {
+    return props.ctx.activePlayers[props.playerID] || '?';
   } else {
     return 'end';
   }
 });
-const canEndTurn = computed(
-  () => actionsUsed.value.length === 4 && gamePhase.value === 'planning',
-);
+const canEndTurn = computed(() => {
+  if (gamePhase.value !== 'planning') {
+    return false;
+  }
+
+  if (props.playerID === null) {
+    return false;
+  }
+
+  const validation = validateTurnEnd(
+    props.playerID,
+    props.state.orders,
+    props.state.pieces,
+    props.config.expectedNumberOrders,
+  );
+  return validation.canEndTurn;
+});
 const piecesWithoutActions = computed(() => {
+  if (typeof props.playerID !== 'number') return [];
   const idSet = new Set(
-    props.state.G.pieces
+    props.state.pieces
       .filter((p) => p.owner === props.playerID)
       .map((p) => p.id),
   );
@@ -67,41 +112,42 @@ const piecesWithoutActions = computed(() => {
   return Array.from(idSet);
 });
 const piecesToPlaceSorted = computed(() => {
-  const piecesToPlace = props.state.G.piecesToPlace || { 0: [], 1: [] };
+  const piecesToPlace = props.state.piecesToPlace || { 0: [], 1: [] };
   return {
-    0: [...piecesToPlace[0]].sort(),
-    1: [...piecesToPlace[1]].sort(),
+    0: [...(piecesToPlace[0] ?? [])].sort(),
+    1: [...(piecesToPlace[1] ?? [])].sort(),
   };
 });
 
 const validSquares: Ref<number[]> = computed(() => {
-  if (selectedAction.value === 'place') {
+  if (selectedAction.value === 'place' && typeof props.playerID === 'number') {
     return getValidSquaresForOrder({
       playerID: props.playerID,
-      board: props.state.G.config.board,
+      board: props.config.board,
       orderType: 'place',
-    }).map((coord) => coordinatesToArray(coord, props.state.G.config.board));
+    }).map((coord) => coordinatesToArray(coord, props.config.board));
   }
   if (
     selectionPhase.value === SELECTION_PHASES.targeting &&
     selectedAction.value &&
-    selectedPiece.value !== undefined
+    selectedPiece.value !== undefined &&
+    typeof props.playerID === 'number'
   ) {
-    const piece = getPiece(props.state.G, selectedPiece.value);
+    const piece = getPiece(props.state, selectedPiece.value);
     if (piece)
       return getValidSquaresForOrder({
         playerID: props.playerID,
-        board: props.state.G.config.board,
+        board: props.config.board,
         orderType: selectedAction.value,
         origin: piece.position,
-      }).map((coord) => coordinatesToArray(coord, props.state.G.config.board));
+      }).map((coord) => coordinatesToArray(coord, props.config.board));
   }
   return [];
 });
 
 // hint at pieces that can't be pushed
 const targetingHints: Ref<any[]> = computed(() => {
-  const { piecePushRestrictions } = props.state.G.config;
+  const { piecePushRestrictions } = props.config;
   if (piecePushRestrictions === null) {
     return [];
   }
@@ -111,9 +157,9 @@ const targetingHints: Ref<any[]> = computed(() => {
     selectedAction.value?.startsWith('push') &&
     selectedPiece.value !== undefined
   ) {
-    const piece = getPiece(props.state.G, selectedPiece.value);
+    const piece = getPiece(props.state, selectedPiece.value);
     if (piece)
-      return props.state.G.pieces.map((p) => {
+      return props.state.pieces.map((p) => {
         return {
           pieceID: p.id,
           notPushable: !canPushWithConfig(piecePushRestrictions, piece, p),
@@ -141,20 +187,19 @@ const selectionPhase = computed(() => {
 });
 
 const addOrder = (order: Omit<Order, 'owner'>) => {
+  if (typeof props.playerID !== 'number') return;
   props.client.moves.addOrder(order);
 };
 
 const handlePieceClick = (id: number, e?: Event) => {
+  if (!canInteract.value) return;
   if (e?.target instanceof Element && e?.target?.closest('.p-speeddial')) {
     // handle primevue speeddial and its children actions on their own
     return;
   }
 
-  const piece = getPiece(props.state.G, id);
+  const piece = getPiece(props.state, id);
   if (!piece) return;
-
-  // pieces now capture the click, not the cell
-  console.debug('piece click', id);
 
   // already piece selected
   if (typeof selectedPiece.value === 'number') {
@@ -176,15 +221,13 @@ const handlePieceClick = (id: number, e?: Event) => {
 };
 
 const handlePieceHover = (id: number) => {
-  const piece = getPiece(props.state.G, id);
+  const piece = getPiece(props.state, id);
   if (!piece) return;
 
-  handleCellHover(
-    coordinatesToArray(piece.position, props.state.G.config.board),
-  );
+  handleCellHover(coordinatesToArray(piece.position, props.config.board));
 };
 
-const getPieceCoords = (pieceID: number, G: GameState) => {
+const getPieceCoords = (pieceID: number, G: GameStateHistory) => {
   const piece = G.pieces.find((p) => p.id === pieceID);
   if (!piece) {
     throw Error(`Could not find piece with ID: ${pieceID}`);
@@ -192,7 +235,7 @@ const getPieceCoords = (pieceID: number, G: GameState) => {
   return piece.position;
 };
 
-const getNumberPiecesMissing = (G: GameState, playerID: number) => {
+const getNumberPiecesMissing = (G: GameStateHistory, playerID: number) => {
   return NUMBER_PIECES - G.pieces.filter((p) => p.owner === playerID).length;
 };
 
@@ -209,12 +252,9 @@ const targetClick = () => {
   let pieceCoords = { x: 0, y: 0 };
   // negative value is nonexistent piece, use absolute coords
   if (selectedPiece.value >= 0) {
-    pieceCoords = getPieceCoords(selectedPiece.value, props.state.G);
+    pieceCoords = getPieceCoords(selectedPiece.value, props.state);
   }
-  const targetCoords = arrayToCoordinates(
-    cellHover.value,
-    props.state.G.config.board,
-  );
+  const targetCoords = arrayToCoordinates(cellHover.value, props.config.board);
 
   const toTarget = getDisplacement(pieceCoords, targetCoords);
   const order = createOrder(
@@ -234,7 +274,7 @@ const targetClick = () => {
     if (pieceToPlace.value > 0) {
       order.newPiecePriority = pieceToPlace.value;
     }
-    if (!canAddPlaceOrder(order, props.state.G)) {
+    if (!canAddPlaceOrder(order, { ...props.state, config: props.config })) {
       return;
     }
   }
@@ -247,10 +287,23 @@ const targetClick = () => {
   clearAction();
 };
 
+const handlePlaceButtonClick = (piecePriority: number) => {
+  if (selectedAction.value !== 'place') {
+    selectAction('place');
+    pieceToPlace.value = piecePriority;
+  } else if (pieceToPlace.value === piecePriority) {
+    clearAction();
+    pieceToPlace.value = 0;
+  } else {
+    pieceToPlace.value = piecePriority;
+  }
+};
+
 // select piece, then action, then cell
 const handleCellClick = (cellID: number) => {
   console.debug('cell click', cellID);
-  const pieceID = props.state.G.cells[cellID];
+  if (!canInteract.value) return;
+  const pieceID = props.state.cells[cellID];
   endTurnMessage.value = '';
 
   if (
@@ -276,13 +329,26 @@ const handleCellHover = (cellId: number) => {
 };
 
 const handleEndTurn = () => {
-  const { endStage } = props.client.events;
-  if (flatOrders.value.length < 4 && !store.isDebug) {
-    endTurnMessage.value =
-      'Cannot end turn yet. You must use all available actions. (zug)';
+  if (typeof props.playerID !== 'number') {
     return;
   }
-  if (endStage) endStage();
+  const validation = validateTurnEnd(
+    props.playerID,
+    props.state.orders,
+    props.state.pieces,
+    props.config.expectedNumberOrders,
+  );
+
+  if (!validation.canEndTurn) {
+    endTurnMessage.value = 'All your pieces must take action';
+    return;
+  }
+  endTurnMessage.value = '';
+
+  props.client.moves.endTurn();
+  if (props.endTurnCallback) {
+    props.endTurnCallback();
+  }
 };
 
 const handleCancelAction = (pieceID: number) => {
@@ -300,48 +366,52 @@ const createCancelMenuItem = (pieceID: number) => {
 
 const actionMenuPerPiece = ref();
 
-watch(actionsUsed, () =>
-  setTimeout(() => {
-    const actionMenuItems: MenuItem[] = [
-      {
-        label: 'Move straight',
-        icon: 'pi pi-arrow-up',
-        command: () => selectAction('move-straight'),
-        disabled: actionsUsed.value.includes('move-straight'),
-      },
-      {
-        label: 'Push straight',
-        icon: 'zi zi-arrow-up-flat',
-        command: () => selectAction('push-straight'),
-        disabled: actionsUsed.value.includes('push-straight'),
-      },
-      {
-        label: 'Move diagonal',
-        icon: 'pi pi-arrow-up-right',
-        command: () => selectAction('move-diagonal'),
-        disabled: actionsUsed.value.includes('move-diagonal'),
-      },
+watch(
+  actionsUsed,
+  () => {
+    setTimeout(() => {
+      const actionMenuItems: MenuItem[] = [
+        {
+          label: 'Move straight',
+          icon: 'pi pi-arrow-up',
+          command: () => selectAction('move-straight'),
+          disabled: actionsUsed.value.includes('move-straight'),
+        },
+        {
+          label: 'Push straight',
+          icon: 'zi zi-arrow-up-flat',
+          command: () => selectAction('push-straight'),
+          disabled: actionsUsed.value.includes('push-straight'),
+        },
+        {
+          label: 'Move diagonal',
+          icon: 'pi pi-arrow-up-right',
+          command: () => selectAction('move-diagonal'),
+          disabled: actionsUsed.value.includes('move-diagonal'),
+        },
 
-      {
-        label: 'Push diagonal',
-        icon: 'zi zi-arrow-up-right-flat',
-        command: () => selectAction('push-diagonal'),
-        disabled: actionsUsed.value.includes('push-diagonal'),
-      },
-      // { label: 'Place', icon: 'pi pi-download', disabled: true },
-    ].reverse();
+        {
+          label: 'Push diagonal',
+          icon: 'zi zi-arrow-up-right-flat',
+          command: () => selectAction('push-diagonal'),
+          disabled: actionsUsed.value.includes('push-diagonal'),
+        },
+        // { label: 'Place', icon: 'pi pi-download', disabled: true },
+      ].reverse();
 
-    const actionMenuFiltered = { ...Array(8).fill(actionMenuItems) };
+      const actionMenuFiltered = { ...Array(8).fill(actionMenuItems) };
 
-    // add "cancel" items for pieces that have an action already
-    for (let i in Array(8).fill(1)) {
-      if (flatOrders.value.find((order) => order.sourcePieceId === +i)) {
-        actionMenuFiltered[i] = [createCancelMenuItem(+i)];
+      // add "cancel" items for pieces that have an action already
+      for (let i in Array(8).fill(1)) {
+        if (flatOrders.value.find((order) => order.sourcePieceId === +i)) {
+          actionMenuFiltered[i] = [createCancelMenuItem(+i)];
+        }
       }
-    }
 
-    actionMenuPerPiece.value = actionMenuFiltered;
-  }, 200),
+      actionMenuPerPiece.value = actionMenuFiltered;
+    }, 200);
+  },
+  { immediate: true },
 );
 
 const selectAction = (action: OrderTypes) => {
@@ -362,6 +432,24 @@ const undoLastOrder = () => {
   props.client.moves.removeLastOrder();
 };
 
+// fill the rest of this turn with random orders, as the easy practice bot would.
+const canFillRandomOrders = import.meta.env.DEV || store.isDebug;
+const fillRandomOrders = async () => {
+  if (
+    typeof props.playerID !== 'number' ||
+    !canInteract.value ||
+    gamePhase.value !== 'planning'
+  )
+    return;
+  // loaded on demand, to keep the bot out of the match page's bundle
+  const { randomPlan } = await import('@/game/bot');
+  const plan = randomPlan(
+    { ...props.state, config: props.config },
+    props.playerID as 0 | 1,
+  );
+  plan.forEach((order) => addOrder(order));
+};
+
 const keyListener = (e: KeyboardEvent) => {
   // @ts-expect-error tagname DNE
   if (e?.target?.tagName?.toLowerCase() === 'input') {
@@ -370,8 +458,11 @@ const keyListener = (e: KeyboardEvent) => {
   if (e.key === '3') {
     handleEndTurn();
   }
-  if (e.key === 'p') {
+  if (e.key === 'p' && canInteract.value) {
     selectAction('place');
+  }
+  if (e.key === 'r' && canFillRandomOrders) {
+    fillRandomOrders();
   }
 };
 
@@ -386,6 +477,15 @@ onUnmounted(() => {
 
 <template>
   <section class="layout">
+    <div>
+      <Button
+        size="small"
+        @click="handleEndTurn"
+        :class="{ 'halo-box': canEndTurn && canInteract }"
+        :disabled="!(canInteract && canEndTurn)"
+        label="END TURN"
+      />
+    </div>
     <div class="board-with-controls">
       <div class="order-button-group">
         <input
@@ -393,53 +493,77 @@ onUnmounted(() => {
           v-model.number="pieceToPlace"
           type="number"
         />
-        <template
-          v-if="props.state.G.config.placePriorityAssignment?.beforeTurn"
-        >
-          <div class="place-button-group">
+        <template v-if="props.config.placePriorityAssignment">
+          <div v-if="props.playerID == 0" class="place-button-group">
             <PlaceButton
               v-for="piecePriority in piecesToPlaceSorted[0]"
               :key="piecePriority"
               :piece-priority="piecePriority"
               :disabled="
+                !canInteract ||
                 props.playerID !== 0 ||
+                piecesToPlace === 0 ||
                 flatOrders.some((o) => {
                   if ('newPiecePriority' in o) {
                     return o.newPiecePriority === piecePriority;
                   }
                 })
               "
-              class="player-one-piece"
-              @click="
-                () => {
-                  selectAction('place');
-                  pieceToPlace = piecePriority;
-                }
+              :selected="
+                selectedAction === 'place' &&
+                pieceToPlace === piecePriority &&
+                props.playerID === 0
               "
+              :class="{
+                'player-one-piece': true,
+                'halo-box': canInteract,
+              }"
+              @click="handlePlaceButtonClick(piecePriority)"
             />
           </div>
-          <label>place</label>
-          <div class="place-button-group">
+          <div v-else class="place-button-group-opponent">
+            <span
+              v-for="piecePriority in piecesToPlaceSorted[0]"
+              :key="piecePriority"
+              class="place-order-indicator player-one-piece"
+              >{{ piecePriority }}</span
+            >
+          </div>
+          <span class="pi pi-download" />
+          <div v-if="props.playerID == 1" class="place-button-group">
             <PlaceButton
               v-for="piecePriority in piecesToPlaceSorted[1]"
               :key="piecePriority"
               :piece-priority="piecePriority"
               :disabled="
+                !canInteract ||
                 props.playerID !== 1 ||
+                piecesToPlace === 0 ||
                 flatOrders.some((o) => {
                   if ('newPiecePriority' in o) {
                     return o.newPiecePriority === piecePriority;
                   }
                 })
               "
-              class="player-two-piece"
-              @click="
-                () => {
-                  selectAction('place');
-                  pieceToPlace = piecePriority;
-                }
+              :selected="
+                selectedAction === 'place' &&
+                pieceToPlace === piecePriority &&
+                props.playerID === 1
               "
+              :class="{
+                'player-two-piece': true,
+                'halo-box': canInteract,
+              }"
+              @click="handlePlaceButtonClick(piecePriority)"
             />
+          </div>
+          <div v-else class="place-button-group-opponent">
+            <span
+              v-for="piecePriority in piecesToPlaceSorted[1]"
+              :key="piecePriority"
+              class="place-order-indicator player-two-piece"
+              >{{ piecePriority }}</span
+            >
           </div>
         </template>
         <Button
@@ -447,7 +571,7 @@ onUnmounted(() => {
           label="place new piece"
           size="small"
           severity="secondary"
-          :disabled="piecesToPlace === 0"
+          :disabled="!canInteract || piecesToPlace === 0"
           :badge="String(piecesToPlace)"
           @click="selectAction('place')"
           class="place-button-default"
@@ -455,10 +579,11 @@ onUnmounted(() => {
         />
       </div>
       <BoardDisplay
-        :pieces="props.state.G.pieces"
-        :orders="flatOrders"
-        :board="props.state.G.config.board"
-        :hovered-cell="cellHover"
+        :pieces="props.state.pieces"
+        :orders="allOrders"
+        :events="props.state.events"
+        :board="props.config.board"
+        :hovered-cell="canInteract ? cellHover : undefined"
         :handle-cell-hover="handleCellHover"
         :handle-cell-click="handleCellClick"
         :handle-piece-click="handlePieceClick"
@@ -469,54 +594,57 @@ onUnmounted(() => {
         :emphasized-piece-ids="piecesWithoutActions"
         :action-menu-items="actionMenuPerPiece"
         :targetingHints="targetingHints"
+        :disableCommandMenu="!canInteract"
       />
-    </div>
-    <div class="actions-text" v-if="props.showOrders">
-      <Button
-        size="small"
-        severity="secondary"
-        @click="undoLastOrder()"
-        label="undo last action"
-      />
-      <Button
-        size="small"
-        :severity="canEndTurn ? 'primary' : 'secondary'"
-        @click="handleEndTurn"
-        :class="{ 'halo-shadow': canEndTurn }"
-        label="end turn"
-      />
-      <div v-if="store.isDebug">
-        <p>
-          piece:
-          {{
-            typeof selectedPiece === 'number'
-              ? String(selectedPiece)
-              : 'none selected'
-          }}
-        </p>
-        <p>action: {{ selectedAction || 'none selected' }}</p>
-
-        <p>ACTIONS</p>
-        <p v-if="endTurnMessage" class="info-message">{{ endTurnMessage }}</p>
-        <template
-          v-for="order in props.state.G.orders[props.playerID]"
-          :key="order.sourcePieceId"
+      <div class="order-button-group">
+        <div
+          v-for="(iconClass, key) in iconClassesMap"
+          v-bind:key="iconClass"
+          class="order-cancel-button"
         >
-          <p>
-            piece {{ order.sourcePieceId }}: {{ order.type }} with vector
-            {{ order.toTarget }}
-          </p>
-        </template>
+          <span :class="iconClass" />
+          <span
+            :class="{
+              'place-order-indicator': true,
+              'player-one-piece':
+                flatOrders.find((o) => o.type === key) && props.playerID === 0, // add condition from below
+              'player-two-piece':
+                flatOrders.find((o) => o.type === key) && props.playerID === 1,
+            }"
+            >{{
+              (function () {
+                const pieceId = flatOrders.find(
+                  (o) => o.type === key,
+                )?.sourcePieceId;
+                return typeof pieceId === 'number'
+                  ? getPiece(props.state, pieceId)?.priority
+                  : '';
+              })()
+            }}</span
+          >
+        </div>
+        <Button
+          icon="pi pi-undo"
+          size="small"
+          outlined
+          @click="undoLastOrder()"
+          :disabled="!canInteract"
+          :pt="{
+            icon: { style: 'font-size: 1.2rem' },
+          }"
+        />
       </div>
     </div>
   </section>
+  <p v-if="endTurnMessage" class="info-message">{{ endTurnMessage }}</p>
 </template>
 
 <style scoped>
 .layout {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1fr;
   gap: 0.2rem;
+  text-align: center;
 }
 
 .board-with-controls {
@@ -524,18 +652,12 @@ onUnmounted(() => {
   display: grid;
   grid-template-columns: 1fr min-content 1fr;
   justify-content: center;
-  justify-self: end;
+  justify-self: center;
   gap: 8px;
   margin: 18px 0;
 }
 
 @media (max-width: 500px) {
-  .layout {
-    grid-template-columns: 1fr;
-  }
-  .board-with-controls {
-    justify-self: center;
-  }
 }
 
 .info-message {
@@ -545,15 +667,33 @@ onUnmounted(() => {
 
 .order-button-group {
   display: flex;
-  gap: 4px;
+  gap: 0.75rem;
   flex-direction: column;
   justify-content: center;
+  align-items: center;
+  padding: 0.25rem;
+  background-color: rgba(255, 255, 255, 0.05);
+  height: 100%;
+  border-radius: 0.25rem;
+}
+
+.order-cancel-button {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-right: 4px;
+}
+
+/* keep: make custom icons and prime defaults same size */
+.pi {
+  padding: 4px;
 }
 
 .place-button-group {
   height: 100%;
   display: flex;
   flex-direction: column;
+  gap: 2px;
 }
 
 .place-button-default {
@@ -562,6 +702,14 @@ onUnmounted(() => {
   width: min-content;
   padding: 8px;
   gap: 4px;
+}
+
+.place-button-group-opponent {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
 }
 
 :deep(.p-button .p-badge) {

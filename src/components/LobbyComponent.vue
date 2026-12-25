@@ -4,19 +4,23 @@ import type { Ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { LobbyClient } from 'boardgame.io/client';
 import Button from 'primevue/button';
+import { useUser } from '@/composables/useUser';
 
 import LobbyMatch from '@/components/LobbyMatch.vue';
 import type { GameSetupData } from '@/game/Game';
-import { store } from '@/store';
 import { getServerURL } from '@/utils';
 import { useMatch } from '@/composables/useMatch';
 import type { EnhancedMatch } from '../../server/types';
-import { DEFAULT_ZUG_CONFIG, LATEST_ZUG_CONFIG } from '@/game/zugzwang/config';
+import {
+  DEFAULT_ZUG_CONFIG,
+  ADVANCED_ZUG_CONFIG,
+} from '@/game/zugzwang/config';
 import { type LobbyAPI } from 'boardgame.io';
 
 const matches: Ref<EnhancedMatch[]> = ref([]);
 const lastFetched = ref();
 const server = getServerURL();
+const { userName } = useUser();
 
 const dateFormatter = new Intl.DateTimeFormat('en-US', {
   month: 'short',
@@ -53,16 +57,7 @@ const createMatch = async (
   await requestJoinMatch(createdMatch.matchID, setupData, navigateToMatch);
 };
 
-const { joinStatus, requestJoinMatch } = useMatch(lobbyClient);
-
-const navigateToMatch = (matchID: string) => {
-  router.push({
-    name: 'match',
-    params: {
-      matchID,
-    },
-  });
-};
+const { joinStatus, requestJoinMatch, navigateToMatch } = useMatch();
 
 const handleCustomClick = () => {
   router.push({
@@ -76,7 +71,7 @@ const shouldHighlight = (match: EnhancedMatch) => {
   let yourTurn;
   if (activePlayers) {
     const playerIndex = Object.values(players).findIndex(
-      (player) => player.name === store.zugUsername,
+      (player) => player.name === userName.value,
     );
     yourTurn = activePlayers[playerIndex] === 'planning';
   }
@@ -88,14 +83,14 @@ const yourMatches: Ref<EnhancedMatch[]> = ref([]);
 const openMatches: Ref<EnhancedMatch[]> = ref([]);
 const remainingMatches: Ref<EnhancedMatch[]> = ref([]);
 
-watch(matches, () => {
+watch([matches, userName], () => {
   const newYourMatches: EnhancedMatch[] = [];
   const newOpenMatches: EnhancedMatch[] = [];
   const newRemainingMatches: EnhancedMatch[] = [];
 
   matches.value.forEach((match) => {
     if (
-      match.players.some((p) => p.name && p.name === store.zugUsername) &&
+      match.players.some((p) => p.name && p.name === userName.value) &&
       newYourMatches.length < 6
     ) {
       newYourMatches.push(match);
@@ -116,15 +111,15 @@ watch(matches, () => {
     <h1>Matches Lobby</h1>
     <h2>Create a match</h2>
     <span class="p-buttonset">
-      <Button @click="createMatch()" label="Standard"></Button>
+      <Button @click="createMatch()" label="Basic"></Button>
+      <Button
+        @click="createMatch({ config: ADVANCED_ZUG_CONFIG })"
+        label="Advanced"
+      ></Button>
       <Button
         @click="handleCustomClick"
         severity="secondary"
         label="Custom"
-      ></Button>
-      <Button
-        @click="createMatch({ config: LATEST_ZUG_CONFIG })"
-        label="Latest"
       ></Button>
     </span>
     <div class="matches-header">
@@ -135,7 +130,7 @@ watch(matches, () => {
         style="justify-self: end"
       />
       <h2>Matches</h2>
-      <div class="center-align">Last fetched: {{ lastFetched }}</div>
+      <div class="center-align">Last refreshed: {{ lastFetched }}</div>
     </div>
     <span>{{ joinStatus }}</span>
     <div class="divider">

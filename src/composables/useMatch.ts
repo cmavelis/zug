@@ -1,10 +1,13 @@
 import { ref } from 'vue';
 import { type GameSetupData } from '@/game/Game';
-import { store } from '@/store';
-import type { LobbyClient } from 'boardgame.io/client';
-import router from '@/router';
+import { LobbyClient } from 'boardgame.io/client';
 
-const navigateToMatch = async (matchID: string) => {
+import router from '@/router';
+import { useClerkUser } from '@/composables/useClerkUser';
+import { getServerURL } from '@/utils';
+import { useUser } from '@/composables/useUser';
+
+export const navigateToMatch = async (matchID: string) => {
   try {
     return await router.push({
       name: 'match',
@@ -17,7 +20,32 @@ const navigateToMatch = async (matchID: string) => {
   }
 };
 
-export const useMatch = (lobbyClient: LobbyClient) => {
+export interface LocalStorageMatch {
+  token: string;
+  // the seat this token belongs to; absent on entries saved by older versions
+  playerID?: number;
+}
+
+export const setMatchData = (matchID: string, payload: LocalStorageMatch) => {
+  localStorage.setItem(matchID, JSON.stringify(payload));
+};
+
+export const getMatchData = (matchID: string): LocalStorageMatch | null => {
+  const matchData = localStorage.getItem(matchID);
+  if (matchData) {
+    return JSON.parse(matchData);
+  }
+  return null;
+};
+
+const server = getServerURL();
+const lobbyClient = new LobbyClient({ server });
+
+export const useMatch = (matchID?: string) => {
+  const { clerkUsername, getClerkToken } = useClerkUser();
+
+  const { guestData, createNewGuest } = useUser();
+  const localMatchData = matchID ? getMatchData(matchID) : null;
   const joinStatus = ref('');
   const requestJoinMatch = async (
     matchID: string,
@@ -25,16 +53,34 @@ export const useMatch = (lobbyClient: LobbyClient) => {
     navigateToMatch?: (matchID: string) => void,
   ) => {
     joinStatus.value = 'loading';
-    const authHeader = setupData?.empty ? 'open' : 'error';
     try {
+      let authHeader;
+      let playerName;
+      const clerkSessionToken = await getClerkToken();
+      if (clerkSessionToken) {
+        playerName = clerkUsername.value;
+        authHeader = clerkSessionToken;
+      } else if (guestData.value?.token) {
+        playerName = guestData.value.id;
+        authHeader = guestData.value.token;
+      } else {
+        const newGuest = await createNewGuest();
+        playerName = newGuest.id;
+        authHeader = newGuest.token;
+      }
       const resp = await lobbyClient.joinMatch(
         'zug',
         matchID,
-        { playerName: store.zugUsername || 'error' },
-        { headers: { authorization: store.zugToken || authHeader } },
+        { playerName },
+        { headers: { authorization: authHeader } },
       );
-      if (resp.playerID) {
+      const { playerCredentials } = resp;
+      if (playerCredentials) {
         joinStatus.value = 'success';
+        setMatchData(matchID, {
+          token: playerCredentials,
+          playerID: Number(resp.playerID),
+        });
         if (navigateToMatch) {
           navigateToMatch(matchID);
         }
@@ -48,5 +94,5 @@ export const useMatch = (lobbyClient: LobbyClient) => {
     }
   };
 
-  return { joinStatus, requestJoinMatch, navigateToMatch };
+  return { joinStatus, requestJoinMatch, navigateToMatch, localMatchData };
 };

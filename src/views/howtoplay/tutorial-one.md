@@ -1,0 +1,5 @@
+- In this tutorial, your pieces are already positioned on the board, but you have no opponent.
+- Click a piece on the board or the **place** action button to assign all available actions.
+- Click **End Turn** when you're ready, and watch the turn play out. Use the buttons below the board to step through it again or replay it
+- Score a point for each piece on the last row at the end of the turn. Can you score two?
+- Remember: Pieces act in **priority** order. First 1, then 2, etc.

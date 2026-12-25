@@ -6,6 +6,9 @@ import { ORDER_PRIORITIES } from '@/game/orders';
 import { coordinatesToArray } from '@/game/common';
 import type { Order } from '@/game/orders';
 
+import Content from './howtoplay/howtoplay.mdx';
+import TutorialNav from '@/components/TutorialNav.vue';
+
 type OrdersHere = Exclude<ConfigOrderType, 'attack' | 'place'>;
 
 const orderNames: OrdersHere[] = [
@@ -49,59 +52,31 @@ const placeActionSquares = getValidSquaresForOrder({
 </script>
 
 <template>
+  <TutorialNav />
   <main class="about">
     <h1>How To Play</h1>
-    <h2>Basics</h2>
-    <section class="text">
-      <p>
-        The goal of the game is to advance one of your pieces to the opponent's
-        side 4 times. During each turn, both players are creating a list of
-        "actions" that their pieces will execute in the order they were
-        assigned. Each piece must take one action per turn, and each action must
-        only be assigned once. When both players assign all their actions and
-        end their "planning" phase, the game will resolve the actions from both
-        players and generate a new board state. This signals the start of a new
-        turn.
-        <br /><br />
-        During "resolution", the actions from both players are applied
-        step-by-step. During each step, actions will occur in "priority" order
-        (1=highest priority). I've added a "last turn" viewer that you can use
-        to step through how the previous turn was resolved, which should help
-        clarify this process.
-        <br /><br />
-        If a piece is on the opponent's home row at the end of the turn, then it
-        will be scored and removed from play. It may be placed back on the board
-        just like a destroyed piece, by using the "place" action.
-      </p>
+    <section class="md-content">
+      <Content />
     </section>
+    <br />
+    <hr />
+    <br />
     <section>
-      <h2>Priority</h2>
-      <p class="text">
-        Priority is the idea of "who goes first" -- in this game, lower numbers
-        happen first. There are two times the concept of priority comes up
-        during a turn: determining the order in which the actions occur, and
-        also when breaking ties during a turn "step".
-        <br /><br />
-        Each piece has a priority value assigned to it, currently from 1-6. The
-        actions you assign will play out for the 1s first, then the 2s, etc. If
-        you and your opponent both have a 2, then the action's priority is used
-        to determine which happens first.
-      </p>
-    </section>
-    <section>
-      <h2>Actions</h2>
+      <h2>Actions Reference</h2>
       <p class="text">
         These are the currently configured actions in the game, showing all
         possible directions you can assign them.
       </p>
       <div class="grid">
         <template v-for="order in orderNames" :key="order">
-          <p>{{ order }}</p>
-          <BoardDisplay
-            :pieces="pieces"
-            :board="board"
-            :orders="ordersDict[order]"
-          />
+          <div class="grid-left">
+            <p>{{ order }}</p>
+            <BoardDisplay
+              :pieces="pieces"
+              :board="board"
+              :orders="ordersDict[order]"
+            />
+          </div>
           <div>
             <p>priority: {{ ORDER_PRIORITIES[order] }}</p>
             <p v-if="order === 'move-straight'">
@@ -117,18 +92,20 @@ const placeActionSquares = getValidSquaresForOrder({
             </p>
           </div>
         </template>
-        <p>place</p>
-        <BoardDisplay
-          :pieces="[]"
-          :orders="[]"
-          :board="{ x: 4, y: 4 }"
-          :highlighted-cells="placeActionSquares"
-        />
+        <div class="grid-left">
+          <p>place</p>
+          <BoardDisplay
+            :pieces="[]"
+            :orders="[]"
+            :board="{ x: 4, y: 4 }"
+            :highlighted-cells="placeActionSquares"
+          />
+        </div>
         <div>
           <p>priority: {{ ORDER_PRIORITIES.place }}</p>
           <p>
-            For each of your pieces that are missing, you may place a new piece
-            on your home row during your turn. If there is a piece in that
+            For each of your pieces that are missing, you must place a new piece
+            on your back row during planning. If there is a piece in that
             square,
             <strong>both will be destroyed!</strong>
           </p>
@@ -144,8 +121,13 @@ strong {
 }
 .grid {
   display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
+  grid-template-columns: 1fr 1fr;
   row-gap: 1rem;
+}
+.grid-left {
+  display: grid;
+  align-items: center;
+  justify-content: center;
 }
 .text {
   max-width: 800px;

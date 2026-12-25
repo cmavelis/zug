@@ -1,30 +1,47 @@
 export interface ZugConfig {
   outOfBounds: OutOfBoundsMode;
   priority: PriorityMode;
-  piecePriorityOptions: number[];
+  piecePriorityOptions: number[]; // NOTE: implies number of pieces each player should have
   piecePriorityDuplicates: boolean;
   startingPiecePriorities: number[];
   piecePushRestrictions: PushRestrictionsConfig | null;
   placePriorityAssignment?: {
-    beforeTurn: boolean;
+    beforeTurn?: boolean;
+    duringTurn?: boolean;
   };
-  useFairStartingBoard?: boolean;
+  useFairStartingBoard?: boolean | 'no-first-turn-score';
+  expectedNumberOrders: {
+    [i: number]: number;
+  };
+  expectedNumberPieces: {
+    [i: number]: number;
+  };
 }
 
 export const DEFAULT_ZUG_CONFIG: ZugConfig = {
   outOfBounds: 'turnEnd',
   priority: 'piece',
-  piecePriorityOptions: [1, 2, 3, 4, 5, 6],
+  piecePriorityOptions: [1, 2, 3, 4],
   piecePriorityDuplicates: false,
-  startingPiecePriorities: [2, 3, 4, 5],
+  startingPiecePriorities: [1, 2, 3, 4],
   piecePushRestrictions: null,
   useFairStartingBoard: true,
+  placePriorityAssignment: { beforeTurn: true },
+  expectedNumberOrders: {
+    0: 4,
+    1: 4,
+  },
+  expectedNumberPieces: {
+    0: 4,
+    1: 4,
+  },
 };
 
-export const LATEST_ZUG_CONFIG: ZugConfig = {
+export const ADVANCED_ZUG_CONFIG: ZugConfig = {
   ...DEFAULT_ZUG_CONFIG,
+  piecePriorityOptions: [1, 2, 3, 4, 5, 6],
+  startingPiecePriorities: [2, 3, 4, 5],
   piecePushRestrictions: { add: 2 },
-  placePriorityAssignment: { beforeTurn: true },
 };
 
 export interface PushRestrictionsConfig {
@@ -32,11 +49,6 @@ export interface PushRestrictionsConfig {
   add?: number;
 }
 
-/**
- * @deprecated
- * use DEFAULT_ZUG_CONFIG.piecePriorityOptions directly instead
- */
-export const PIECE_PRIORITIES_LIST = DEFAULT_ZUG_CONFIG.piecePriorityOptions;
 export const PIECE_PRIORITY_DUPLICATES =
   DEFAULT_ZUG_CONFIG.piecePriorityDuplicates;
 

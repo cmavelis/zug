@@ -5,6 +5,7 @@ import InputSwitch from 'primevue/inputswitch';
 import InputMask from 'primevue/inputmask';
 import SelectButton from 'primevue/selectbutton';
 import Slider from 'primevue/slider';
+import RadioButton from 'primevue/radiobutton';
 import { useField } from 'vee-validate';
 import { computed, ref } from 'vue';
 import { LobbyClient } from 'boardgame.io/client';
@@ -13,12 +14,12 @@ import {
   OUT_OF_BOUNDS_MODES,
   PRIORITY_MODES,
   PIECE_PRIORITY_DUPLICATES,
-  PIECE_PRIORITIES_LIST,
   PUSH_ONLY_LOWER_NUMBERS,
   type ZugConfig,
+  DEFAULT_ZUG_CONFIG,
 } from '@/game/zugzwang/config';
 import { getServerURL } from '@/utils';
-import { useMatch } from '@/composables/useMatch';
+import { navigateToMatch } from '@/composables/useMatch';
 import type { GameSetupData } from '@/game/Game';
 
 // input: "1,2,3,4"
@@ -49,15 +50,24 @@ const priorityOptions = Object.values(PRIORITY_MODES);
 const obRule = ref(OUT_OF_BOUNDS_MODES.turnEnd);
 const obOptions = Object.values(OUT_OF_BOUNDS_MODES);
 
-const maxPiecePriority = ref(PIECE_PRIORITIES_LIST.slice(-1)[0]);
+const maxPiecePriority = ref(
+  DEFAULT_ZUG_CONFIG.piecePriorityOptions.slice(-1)[0],
+);
 const piecePriorityDuplicates = ref(PIECE_PRIORITY_DUPLICATES);
 const pieceOnlyPushLowerNumbers = ref(PUSH_ONLY_LOWER_NUMBERS);
 const pushRestrictionMultiply = ref(1);
 const pushRestrictionAdd = ref(0);
-const placeActionPriorities = ref(false);
+const placeActionPriorities = ref('default');
+
+const placeActionOptions = [
+  { key: 'default', label: 'Default' },
+  { key: 'beforeTurn', label: 'Before Turn' },
+  { key: 'duringTurn', label: 'During Turn' },
+];
 
 const ruleSet = computed<ZugConfig>(() => {
   return {
+    ...DEFAULT_ZUG_CONFIG,
     priority: priorityRule.value,
     outOfBounds: obRule.value,
     piecePriorityOptions: Array(maxPiecePriority.value)
@@ -74,16 +84,18 @@ const ruleSet = computed<ZugConfig>(() => {
             multiply: pushRestrictionMultiply.value,
           }
         : null,
-    placePriorityAssignment: {
-      beforeTurn: Boolean(placeActionPriorities),
-    },
+    placePriorityAssignment:
+      placeActionPriorities.value === 'default'
+        ? undefined
+        : {
+            [placeActionPriorities.value]: true,
+          },
   };
 });
 
 const server = getServerURL();
 
 const lobbyClient = new LobbyClient({ server });
-const { navigateToMatch } = useMatch(lobbyClient);
 const createMatch = async () => {
   try {
     const setupData: GameSetupData = { config: ruleSet.value };
@@ -195,8 +207,18 @@ const createMatch = async () => {
         </div>
       </div>
       <div class="config-item">
-        <span>Place action experiments:</span>
-        <InputSwitch v-model="placeActionPriorities" />
+        <span>Place priority assignment:</span>
+        <div v-for="option in placeActionOptions" :key="option.key">
+          <RadioButton
+            v-model="placeActionPriorities"
+            :inputId="option.key"
+            name="dynamic"
+            :value="option.key"
+          />
+          <label :for="option.key" style="margin-left: 4px">{{
+            option.label
+          }}</label>
+        </div>
       </div>
     </div>
   </div>

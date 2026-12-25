@@ -16,7 +16,17 @@
 
 @media (max-width: 500px) {
   #app {
-    padding: 0;
+    padding: 1rem;
+  }
+}
+
+/*
+ * Installed PWA: iOS 26 draws a blur/fade "scroll edge effect" just below the
+ * status bar, so push the header down out of it.
+ */
+@media (display-mode: standalone) and (max-width: 500px) {
+  #app {
+    padding-top: 1.5rem;
   }
 }
 
@@ -52,7 +62,7 @@ button {
 }
 
 .halo-shadow {
-  --color: #b8ddff;
+  --color: var(--blue-50);
 }
 
 .halo-shadow::before {
@@ -77,3 +87,60 @@ button {
   z-index: -1;
   opacity: 0.5;
 }
+
+.md-content {
+  > ul, ol {
+    font-size: 1.2rem;
+    max-width: 500px;
+    text-align: left;
+    margin: 0 auto;
+  }
+
+  strong {
+    color: var(--primary-color);
+  }
+
+  li > .pi,
+  li > .zi {
+    color: var(--primary-color);
+  }
+
+  .pi {
+    padding: 4px;
+  }
+
+  p {
+    margin: 0 auto;
+    max-width: min(80vw, 800px);
+  }
+}
+/*
+ * Pulsing glow that follows the element's own shape (border-radius), unlike
+ * .halo-shadow, which is drawn as a circle. Use it on buttons.
+ */
+@keyframes halo-box {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.halo-box {
+  /* .p-button clips overflow, which would hide the glow */
+  overflow: visible;
+}
+
+.halo-box::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: 0 0 6px 2px var(--blue-50);
+  pointer-events: none;
+  animation: halo-box 2.5s ease-in-out infinite;
+}
+
+

@@ -12,39 +12,44 @@ import { useRoute } from 'vue-router';
 
 import type { ClientState } from 'boardgame.io/dist/types/src/client/client';
 import type { Ctx, FilteredMetadata } from 'boardgame.io/dist/types/src/types';
-import { isEqual } from 'lodash';
 import Button from 'primevue/button';
+import ToggleButton from 'primevue/togglebutton';
 import { useToast } from '@/composables/useToast';
 import { useErrorHandler } from '@/composables/useErrorHandler';
 import axios from 'axios';
 
 import BoardComponent from '@/components/BoardComponent.vue';
-import { BoardDisplay } from '@/components/BoardDisplay';
 import { useWindowFocus } from '@/composables/useWindowFocus';
 import { SimulChessClient } from '@/game/App';
-import type { GObject } from '@/game/Game';
+import { DEFAULT_POINTS_TO_WIN, type GObject } from '@/game/Game';
 import { store } from '@/store';
 
 import { getNotificationSound } from '@/utils/notificationSound';
+import { useTurnSound } from '@/composables/useTurnSound';
 import {
   startTitleNotification,
   stopTitleNotification,
 } from '@/utils/titleAnimation';
 import MatchInvite from '@/components/MatchInvite.vue';
-import LoginComponent from '@/components/LoginComponent.vue';
+import ScoreBar, { type ScoreBarPlayer } from '@/components/ScoreBar.vue';
 import { useMatch } from '@/composables/useMatch';
-import { LobbyClient } from 'boardgame.io/client';
 import { getServerURL } from '@/utils';
 import ButtonStepper from '@/components/ButtonStepper.vue';
+import HistoryControls from '@/components/HistoryControls.vue';
+import ReplaySpeedToggle from '@/components/ReplaySpeedToggle.vue';
 import { useMatchLink } from '@/composables/useMatchLink';
+import { useClerkUser } from '@/composables/useClerkUser';
+import { useUser } from '@/composables/useUser';
+import { useMatchHistory } from '@/composables/useMatchHistory';
+import { useMatchCredentials } from '@/composables/useMatchCredentials';
+import { useMatchVisibility } from '@/composables/useMatchVisibility';
+
+const { clerkUsername } = useClerkUser();
+const { userName, userType } = useUser();
 
 const windowHasFocus = useWindowFocus();
 const toast = useToast();
 const { handleError } = useErrorHandler();
-
-const server = getServerURL();
-const lobbyClient = new LobbyClient({ server });
-const { joinStatus, requestJoinMatch } = useMatch(lobbyClient);
 
 watch(windowHasFocus, (newFocus) => {
   if (newFocus) {
@@ -52,15 +57,7 @@ watch(windowHasFocus, (newFocus) => {
   }
 });
 
-onMounted(() => {
-  window.addEventListener('keydown', keyListener);
-});
-
-onUnmounted(() => {
-  window.removeEventListener('keydown', keyListener);
-});
-
-interface ReactiveGameState {
+export interface ReactiveGameState {
   G: GObject;
   ctx: Ctx;
 }
@@ -79,24 +76,6 @@ const playerID = ref<number | null>(playerIDDefault);
 const isPlayerSelected = computed(() => {
   return playerID.value === 0 || playerID.value === 1;
 });
-const keyListener = (event: KeyboardEvent) => {
-  // @ts-expect-error tagName DNE
-  if (event?.target?.tagName?.toLowerCase() === 'input') {
-    return;
-  }
-  switch (event.key) {
-    case '1': {
-      if (store.isDebug) playerID.value = 0;
-      break;
-    }
-    case '2': {
-      if (store.isDebug) playerID.value = 1;
-      break;
-    }
-    default:
-      break;
-  }
-};
 
 let matchID: string;
 
@@ -106,6 +85,7 @@ if (typeof route.params.matchID === 'string') {
   matchID = route.params.matchID[0];
 }
 const { copyLink } = useMatchLink(matchID);
+const { joinStatus, requestJoinMatch, localMatchData } = useMatch(matchID);
 
 /**
  * TODO: allow side-by-side clients in testing matches or while spectating (playerID=null)
@@ -113,7 +93,7 @@ const { copyLink } = useMatchLink(matchID);
 const matchClientOne = new SimulChessClient(
   playerID.value === null ? playerID.value : String(playerID.value),
   matchID,
-  store.zugToken,
+  localMatchData?.token ?? '',
 );
 
 watch(playerID, () => {
@@ -144,74 +124,69 @@ const updateGameState = (state: ClientState<{ G: GObject; ctx: Ctx }>) => {
 };
 matchClientOne.client.subscribe(updateGameState);
 
-watch(gameStateLoaded, () => {
+// like bot matches, a finished game ends on its scoring frame
+const history = useMatchHistory({
+  gameState,
+  route,
+  matchClientOne,
+  showScoringAtGameOver: true,
+});
+const {
+  boardState,
+  gameLastTurn,
+  isActiveTurn,
+  historyTurn,
+  historyTurnStep,
+  turnStepCount,
+  animateTurn,
+  incrementHistoryStep,
+  incrementHistoryTurn,
+  decrementHistoryStep,
+  decrementHistoryTurn,
+  setHistoryStep,
+  setHistoryTurn,
+  setHistoryLastTurn,
+  replayLastTurn,
+} = history;
+
+const { assignPlayer, credentialStatus } = useMatchCredentials({
+  matchID,
+  matchClient: matchClientOne,
+  playerID,
+});
+useMatchVisibility(matchID, playerID);
+
+watch([gameStateLoaded, userName], () => {
   if (!gameStateLoaded.value) {
     return;
   }
   if (!playerIDDefault) {
     // determine player # from user, set automatically
     const joinedPlayerID = matchClientOne.client.matchData?.findIndex(
-      (player) => player.name && player.name === store.zugUsername,
+      (player) => player.name && player.name === userName.value,
     );
     if (joinedPlayerID !== undefined && joinedPlayerID >= 0) {
-      playerID.value = joinedPlayerID;
+      assignPlayer(joinedPlayerID);
     }
   }
+  // if not deeplink, update the history to last turn
+  if (!route.query.turn) {
+    setHistoryLastTurn();
+  }
 });
-
-const historyTurn = ref<number>(
-  route.query.turn ? Number(route.query.turn) : 1,
-);
-function incrementHistoryTurn() {
-  historyTurn.value++;
-}
-function decrementHistoryTurn() {
-  historyTurn.value--;
-}
-function setHistoryLastTurn() {
-  historyTurn.value = gameState.G.history.length;
-}
-
-const gameLastTurn = computed(() => {
-  if (isEqual(gameState.G, {})) {
-    return null;
-  }
-  const { history } = gameState.G as GObject;
-  if (history.length > 0) {
-    return history[historyTurn.value - 1];
-  }
-  return null;
-});
-const historyTurnStep = ref(route.query.step ? Number(route.query.step) : 1);
-function incrementHistoryStep() {
-  if (gameLastTurn.value && historyTurnStep.value < gameLastTurn.value.length)
-    historyTurnStep.value++;
-  else if (
-    gameLastTurn.value &&
-    historyTurnStep.value >= gameLastTurn.value.length &&
-    historyTurn.value < gameState.G.history.length
-  ) {
-    historyTurn.value++;
-    historyTurnStep.value = 1;
-  }
-}
-function decrementHistoryStep() {
-  if (historyTurnStep.value > 1) historyTurnStep.value--;
-  else if (historyTurnStep.value === 1 && historyTurn.value > 1) {
-    historyTurn.value--;
-    historyTurnStep.value = gameState.G.history[historyTurn.value - 1].length;
-  }
-}
-function setHistoryStep(value: number) {
-  historyTurnStep.value = value;
-}
 
 const canJoin = computed(() => {
-  const openPlayerSlot = matchClientOne.client.matchData?.some(
+  const openPlayerSlot = matchData.value?.some(
     (player) => player.name === undefined,
   );
-  return playerID.value === null && !gameLastTurn.value && openPlayerSlot;
+  return (
+    playerID.value === null &&
+    credentialStatus.value === 'idle' &&
+    !gameLastTurn.value &&
+    openPlayerSlot
+  );
 });
+
 const handleJoin = () => {
   requestJoinMatch(matchID)
     .then((resp) => {
@@ -261,17 +236,6 @@ const handlePoke = async () => {
   }
 };
 
-// new turn watcher
-watch(
-  () => gameState.G.history,
-  async (newHistory, oldHistory) => {
-    if (newHistory && oldHistory && newHistory?.length !== oldHistory?.length) {
-      historyTurnStep.value = 1;
-      setHistoryLastTurn();
-    }
-  },
-);
-
 const gamePhase = computed(() => {
   if (playerID.value === null) {
     return 'spectate';
@@ -293,6 +257,22 @@ const winner = computed(() => {
   return false;
 });
 
+// follows the history view, so reviewing an old turn shows the score at that point
+const displayedScore = computed(
+  () => boardState.value?.score ?? gameState.G.score,
+);
+
+const players = computed(
+  () =>
+    [0, 1].map((id) => ({
+      name: matchData.value?.[id]?.name ?? `player ${id + 1}`,
+      online: Boolean(matchData.value?.[id]?.isConnected),
+      isYou: playerID.value === id,
+      // signed-in players know their name; a guest's is random
+      tag: playerID.value === id && userType.value === 'guest' ? 'you' : '',
+    })) as [ScoreBarPlayer, ScoreBarPlayer],
+);
+
 const opponentWaiting = computed(() => {
   if (!gameState.ctx.activePlayers) {
     return false;
@@ -301,7 +281,10 @@ const opponentWaiting = computed(() => {
   return gameState.ctx.activePlayers[opponentPlayerID] === 'resolution';
 });
 
-// "your turn" sound
+const extras = ref(false);
+
+// "your turn" sound, if turned on in Settings
+const { soundEnabled } = useTurnSound();
 getNotificationSound(store.zugUsername).then((notificationSound) => {
   const audio = new Audio(notificationSound);
   audio.volume = 0.75;
@@ -310,7 +293,7 @@ getNotificationSound(store.zugUsername).then((notificationSound) => {
     (newPhase, oldPhase) => {
       if (newPhase !== oldPhase && oldPhase === 'resolution') {
         if (!windowHasFocus.value) {
-          audio.play();
+          if (soundEnabled.value) audio.play().catch(() => {});
           startTitleNotification('Your turn!');
         }
       }
@@ -320,42 +303,36 @@ getNotificationSound(store.zugUsername).then((notificationSound) => {
 </script>
 
 <template>
-  <main>
+  <main v-if="!gameStateLoaded">Loading...</main>
+  <main v-else>
     <div v-if="canJoin">
-      <p>To join, first sign in</p>
-      <LoginComponent />
-      <p>Then click join:</p>
-      <Button label="Join" @click="handleJoin"></Button>
+      <Button
+        :label="`Join${clerkUsername ? '' : ' as guest'}`"
+        @click="handleJoin"
+      ></Button>
       <p>{{ joinStatus }}</p>
     </div>
     <div class="player-info">
-      <span />
-      <span
-        :class="{
-          checked: playerID === 0,
-          status: true,
-          online: matchData && matchData[0]?.isConnected,
-        }"
+      <ScoreBar
+        :players="players"
+        :score="displayedScore"
+        :pointsToWin="DEFAULT_POINTS_TO_WIN"
+      />
+      <!-- always rendered, so entering history doesn't shift the board -->
+      <div
+        class="score-caption"
+        :style="{ visibility: isActiveTurn ? 'hidden' : 'visible' }"
       >
-        {{ matchData ? matchData[0].name : 'player 1' }}</span
-      >
-      <span class="score">
-        ({{ gameState.G.score ? gameState.G.score[0] : '?' }}) - ({{
-          gameState.G.score ? gameState.G.score[1] : '?'
-        }})
-      </span>
-      <span
-        :class="{
-          checked: playerID === 1,
-          status: true,
-          online: matchData && matchData[1]?.isConnected,
-        }"
-        >{{ matchData ? matchData[1].name : 'player 2' }}
-      </span>
-      <MatchInvite :matchID="matchID" />
+        score at turn {{ historyTurn }}, step {{ historyTurnStep }}
+      </div>
     </div>
     <div class="game-phase-text">
-      <p v-if="gamePhase === 'spectate'">You are spectating this game</p>
+      <p v-if="credentialStatus === 'loading'">Loading your player...</p>
+      <p v-else-if="credentialStatus === 'failed'" class="info-message">
+        Couldn't verify you as a player in this match, so you're viewing as a
+        spectator. Try reloading.
+      </p>
+      <p v-else-if="gamePhase === 'spectate'">You are spectating this game</p>
       <span v-else-if="gamePhase === 'resolution'" class="info-message">
         <span>Waiting for opponent to finish turn...</span>
         <button @click="handlePoke">poke?</button>
@@ -366,15 +343,38 @@ getNotificationSound(store.zugUsername).then((notificationSound) => {
       <p class="game-over" v-else-if="winner === 'tie'">It's a tie!</p>
       <p class="game-over" v-else-if="winner">{{ winner }} wins!</p>
     </div>
+    <!-- a past turn's orders are public, so spectators see those too -->
     <BoardComponent
-      v-if="gameStateLoaded && playerID !== null"
+      v-if="boardState !== null"
       :client="matchClientOne.client"
-      :state="gameState"
+      :state="boardState"
+      :ctx="gameState.ctx"
+      :config="gameState.G.config"
       :playerID="playerID"
-      :showOrders="isPlayerSelected"
+      :showOrders="isPlayerSelected || !isActiveTurn"
+      :isActiveTurn="isActiveTurn"
     />
-    <div v-if="gameLastTurn">
-      <div>
+
+    <HistoryControls
+      :history="history"
+      :gameState="gameState"
+      :playerID="playerID"
+    />
+
+    <div class="match-actions">
+      <ToggleButton
+        v-model="extras"
+        size="small"
+        onLabel="Hide extras"
+        offLabel="Show extras"
+        inputId="extras"
+      />
+      <MatchInvite :matchID="matchID" />
+    </div>
+
+    <div v-if="extras">
+      <ReplaySpeedToggle />
+      <div style="margin: 4px 0">
         <Button
           icon="pi pi-link"
           outlined
@@ -393,27 +393,45 @@ getNotificationSound(store.zugUsername).then((notificationSound) => {
       </div>
       <div class="history-stepper-row">
         <span class="p-buttonset nowrap">
-          <ButtonStepper icon="pi pi-step-backward" @click="historyTurn = 1" />
           <ButtonStepper
-            icon="pi pi-caret-left"
-            @click="decrementHistoryTurn()"
-            :disabled="historyTurn <= 1"
+            icon="pi pi-fast-backward"
+            @click="setHistoryTurn(1)"
           />
+          <ButtonStepper
+            icon="pi pi-step-backward"
+            @click="decrementHistoryTurn()"
+            :disabled="historyTurn <= 1 && historyTurnStep <= 1"
+          />
+          <ButtonStepper icon="pi pi-replay" @click="replayLastTurn()" />
         </span>
-        <span class="history-order-number-display">{{ historyTurn }}</span>
+        <span class="history-order-number-display">{{
+          `${winner && isActiveTurn ? 'END' : historyTurn}/${
+            (gameState.G?.history?.length || 0) + (winner ? 0 : 1)
+          }`
+        }}</span>
         <span class="p-buttonset nowrap">
           <ButtonStepper
             icon="pi pi-caret-right"
-            @click="incrementHistoryTurn()"
-            :disabled="historyTurn >= gameState.G.history.length"
+            @click="animateTurn({ startTurn: historyTurn })"
           />
           <ButtonStepper
             icon="pi pi-step-forward"
+            @click="incrementHistoryTurn()"
+            :disabled="isActiveTurn"
+          />
+          <ButtonStepper
+            icon="pi pi-fast-forward"
             @click="setHistoryLastTurn()"
           />
         </span>
       </div>
-      <div>TURN {{ historyTurn }} STEP {{ historyTurnStep }}</div>
+      <div>
+        {{
+          winner && isActiveTurn
+            ? 'END'
+            : `TURN ${historyTurn} STEP ${historyTurnStep}`
+        }}
+      </div>
       <div class="history-stepper-row">
         <span class="p-buttonset nowrap">
           <ButtonStepper
@@ -433,17 +451,12 @@ getNotificationSound(store.zugUsername).then((notificationSound) => {
           />
           <ButtonStepper
             icon="pi pi-step-forward"
-            @click="setHistoryStep(gameLastTurn.length)"
+            @click="setHistoryStep(turnStepCount || 1)"
           />
         </span>
       </div>
-      <hr class="history-spacer" />
-      <BoardDisplay
-        :state="{ G: gameLastTurn[historyTurnStep - 1] }"
-        :orderNumber="historyTurnStep"
-      />
     </div>
-    <div v-if="gameState.G.config" class="match-settings">
+    <div v-if="extras && gameState.G.config" class="match-settings">
       <p>match settings</p>
       <!--prettier-ignore-->
       <pre>{{JSON.stringify(gameState.G.config, null, 2).trim()}}</pre>
@@ -451,64 +464,47 @@ getNotificationSound(store.zugUsername).then((notificationSound) => {
   </main>
 </template>
 
-<style>
+<style scoped>
 main {
   padding: 1rem 0;
 }
 
-.player-info {
-  display: grid;
-  grid-template-columns: 1fr minmax(100px, 150px) auto minmax(100px, 150px) 1fr;
+.score-caption {
+  font-size: 0.8rem;
+  color: var(--color-text);
+}
+
+.match-actions {
+  display: flex;
   justify-content: center;
   align-items: center;
-  gap: 0.2rem;
-}
-
-.status {
-  text-overflow: ellipsis;
-  overflow: hidden;
-  padding-left: 8px;
-}
-
-.status::before {
-  content: '\25CF';
-  color: grey;
-  right: 4px;
-  position: relative;
-}
-
-.online::before {
-  color: var(--color-theme-primary);
-}
-
-.score {
-  white-space: nowrap;
-}
-
-.history-spacer {
-  border: none;
-  height: 3rem;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
 }
 
 .info-message {
   color: coral;
+  display: flex;
+  gap: 0.5rem;
+  justify-content: center;
+  align-items: center;
 }
 
 .history-stepper-row {
   display: flex;
   justify-content: center;
   align-items: center;
+  /* rapid taps shouldn't zoom the page or select the turn counter */
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
 }
 
 .history-order-number-display {
   display: inline-block;
-  width: 2rem;
+  padding: 0 0.5rem;
   font-size: 1.2rem;
-}
-
-.checked {
-  color: var(--color-theme-primary);
-  font-weight: bold;
 }
 
 .game-phase-text {

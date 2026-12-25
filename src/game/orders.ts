@@ -1,5 +1,10 @@
 import { cloneDeep, countBy, forOwn, isEqual, remove, zip } from 'lodash';
-import type { Coordinates } from '@/game/common';
+import {
+  type Coordinates,
+  getDisplacement,
+  isOrthogonal,
+  sumToUnitVector,
+} from '@/game/common';
 import {
   addDisplacement,
   arrayToCoordinates,
@@ -34,6 +39,13 @@ export interface OrderBase {
   priority: number;
 }
 
+export const ORDER_ENUM: { [key: string]: OrderTypes } = {
+  moveStraight: 'move-straight',
+  pushStraight: 'push-straight',
+  moveDiagonal: 'move-diagonal',
+  pushDiagonal: 'push-diagonal',
+};
+
 export const ORDER_PRIORITIES = {
   // defend: 1,
   'move-straight': 1,
@@ -66,16 +78,13 @@ export interface AttackOrder extends OrderBase {
   type: 'attack';
 }
 
-export interface DefendOrder extends Omit<OrderBase, 'toTarget'> {
-  type: 'defend';
-}
-
 export interface PlaceOrder extends OrderBase {
   type: 'place';
   newPiecePriority?: number;
 }
 
 type MoveOrder = MoveStraightOrder | MoveDiagonalOrder;
+type PushOrder = PushStraightOrder | PushDiagonalOrder;
 
 export type Order =
   | MoveOrder
@@ -89,6 +98,29 @@ export type Orders = Order[];
 interface Move {
   id: number;
   newPosition: Coordinates;
+}
+
+/**
+ * If `move` targets a square that an already-queued move is moving a piece into,
+ * returns a move that pushes that piece one step further in the same direction.
+ */
+function recalculatePush(
+  G: GameStateHistory,
+  move: Move | undefined,
+  queuedMoves: Move[],
+): Move | undefined {
+  if (!move) return undefined;
+  const piece = getPiece(G, move.id);
+  const intersectingMove = queuedMoves.find((queued) =>
+    isEqual(queued.newPosition, move.newPosition),
+  );
+  if (!piece || !intersectingMove) return undefined;
+
+  const vector = getDisplacement(piece.position, move.newPosition);
+  return {
+    id: intersectingMove.id,
+    newPosition: addDisplacement(intersectingMove.newPosition, vector),
+  };
 }
 
 function removePieces(G: GameState, pieceIDs: (number | undefined)[]) {
@@ -125,8 +157,11 @@ function movePieces(G: GameState, moveArray: Move[]) {
 export function orderResolver({ G }: { G: GObject }) {
   const { cells, orders, pieces, score } = G;
 
+  // TODO: validate # of orders. see https://discord.com/channels/1123769624719265922/1123769625168072714/1379887672029483211
   let turnHistory: GameStateHistory[] = [];
   let orderPairs: (Order | null)[][];
+  // the orders resolving in the current step (resolve simultaneously)
+  let ordersInStep: (Order | null)[] = [];
 
   // add history step with all orders
   turnHistory.push(
@@ -149,6 +184,7 @@ export function orderResolver({ G }: { G: GObject }) {
   const numberOrders = orderPairs.length;
   for (let i = 0; i < numberOrders; i++) {
     const ordersToResolve = orderPairs[i];
+    ordersInStep = ordersToResolve;
 
     // for history
     const ordersUsed = {
@@ -189,46 +225,73 @@ export function orderResolver({ G }: { G: GObject }) {
           break;
         case 'move-straight':
         case 'move-diagonal': {
-          // @ts-ignore -- Haven't explicitly checked the type of [1], but order priorities are unique
-          if (didMovesCancel(ordersToResolve[0], ordersToResolve[1])) {
+          // order priorities are unique, so a tied order is the same type
+          const [moveOne, moveTwo] = ordersToResolve as [MoveOrder, MoveOrder];
+          if (didMovesCancel(moveOne, moveTwo)) {
             break;
           }
-          const pushArray = [];
-          pushArray.push(...applyMove(ordersToResolve[0]));
-          // @ts-ignore -- Haven't explicitly checked the type of [1], but order priorities are unique
-          pushArray.push(...applyMove(ordersToResolve[1]));
-          // TODO: special handling for concurrent pushes
-          movePieces(G, pushArray);
+          movePieces(G, [...applyMove(moveOne), ...applyMove(moveTwo)]);
           break;
         }
         case 'push-diagonal':
         case 'push-straight': {
-          // @ts-ignore -- Haven't explicitly checked the type of [1], but order priorities are unique
-          if (didMovesCancel(ordersToResolve[0], ordersToResolve[1])) {
+          // order priorities are unique, so a tied order is the same type
+          const [pushOne, pushTwo] = ordersToResolve as [PushOrder, PushOrder];
+          const targetCheck = didMovesCancel(pushOne, pushTwo);
+          if (targetCheck && targetCheck.targetEachOther) {
             break;
           }
           // pushArray: moves that should be applied to each piece pushed
-          const pushArrayOne = applyPush(ordersToResolve[0]);
-          // @ts-ignore -- Haven't explicitly checked the type of [1], but order priorities are unique
-          const pushArrayTwo = applyPush(ordersToResolve[1]);
+          const pushArrayOne = applyPush(pushOne);
+          const pushArrayTwo = applyPush(pushTwo);
           /**
            * *** filtering push arrays
            * situation 1:
            * - slide past
            * - - if `id` has already been moved => skip rest of array
            * situation 2:
-           * - target same square
-           * - - if same space targeted at same time, cancel moves (for now, maybe add vectors in future)
+           * - chains collide (same square, or swapping squares)
+           * - - both chains are blocked from the front, so all their moves are dropped
+           * - - if they collide on an occupied square, its piece gets the combined push
            */
 
           const movesToApply: Move[] = [];
           let applyMovesOne = true;
           let applyMovesTwo = true;
 
+          // pairwise intent resolution
           let i = 0;
           while (i >= 0) {
             const moveOne: Move | undefined = pushArrayOne[i];
             const moveTwo: Move | undefined = pushArrayTwo[i];
+
+            // both chains reach the same piece at the same time
+            // => combine directions on that piece
+            if (moveOne && moveTwo && moveOne.id === moveTwo.id) {
+              // the pieces behind the shared piece are blocked either way,
+              // so their moves are dropped
+              movesToApply.length = 0;
+
+              // tied pushes of the same type into the same square are either
+              // opposed (cancel) or orthogonal (combine)
+              const sharedTarget = getPiece(G, moveOne.id);
+              if (
+                !sharedTarget ||
+                !isOrthogonal(pushOne.toTarget, pushTwo.toTarget)
+              ) {
+                break;
+              }
+
+              const normalizedVectorSum = sumToUnitVector(
+                pushOne.toTarget,
+                pushTwo.toTarget,
+              );
+              // the combined push starts a fresh chain from the shared target
+              movesToApply.push(
+                ...getPushes(sharedTarget, normalizedVectorSum),
+              );
+              break;
+            }
 
             // target same spot => cancel all pushes
             if (
@@ -236,6 +299,16 @@ export function orderResolver({ G }: { G: GObject }) {
               moveTwo &&
               isEqual(moveOne.newPosition, moveTwo.newPosition)
             ) {
+              // if that spot is occupied, both chains push its piece next:
+              // these colliding pieces stay put, and the shared piece gets the
+              // combined push on the next pass
+              const nextOne = pushArrayOne[i + 1];
+              const nextTwo = pushArrayTwo[i + 1];
+              if (nextOne && nextTwo && nextOne.id === nextTwo.id) {
+                i++;
+                continue;
+              }
+              movesToApply.length = 0;
               break;
             }
 
@@ -249,6 +322,7 @@ export function orderResolver({ G }: { G: GObject }) {
                 isEqual(moveOne.newPosition, pieceTwo.position) &&
                 isEqual(pieceOne.position, moveTwo.newPosition)
               ) {
+                movesToApply.length = 0;
                 break;
               }
             }
@@ -266,6 +340,22 @@ export function orderResolver({ G }: { G: GObject }) {
               applyMovesTwo = false;
             }
 
+            // if new position is occupied as a result of previous push, recalculate push chain
+            // both are computed before either is queued so neither player's push sees the other's
+            // skipped for a chain that has already been stopped, so its dropped moves can't bump pieces
+            const recalculatedPushOne = recalculatePush(
+              G,
+              applyMovesOne ? moveOne : undefined,
+              movesToApply,
+            );
+            const recalculatedPushTwo = recalculatePush(
+              G,
+              applyMovesTwo ? moveTwo : undefined,
+              movesToApply,
+            );
+            if (recalculatedPushOne) movesToApply.push(recalculatedPushOne);
+            if (recalculatedPushTwo) movesToApply.push(recalculatedPushTwo);
+
             // queue up moves
             if (moveOne && applyMovesOne) movesToApply.push(moveOne);
             if (moveTwo && applyMovesTwo) movesToApply.push(moveTwo);
@@ -278,10 +368,15 @@ export function orderResolver({ G }: { G: GObject }) {
           movePieces(G, movesToApply);
           break;
         }
-        case 'place':
-          applyPlace(ordersToResolve[0]);
-          // @ts-ignore -- Haven't explicitly checked the type of [1], but order priorities are unique
-          applyPlace(ordersToResolve[1]);
+        case 'place': {
+          // order priorities are unique, so a tied order is the same type
+          const [placeOne, placeTwo] = ordersToResolve as [
+            PlaceOrder,
+            PlaceOrder,
+          ];
+          applyPlace(placeOne);
+          applyPlace(placeTwo);
+        }
       }
       if (G.config.outOfBounds === 'immediate' || !G.config.outOfBounds) {
         pieceIDsToRemove.push(...findOutOfBoundsPieces(G));
@@ -346,8 +441,43 @@ export function orderResolver({ G }: { G: GObject }) {
     }
   }
 
+  // check if a piece will move out of a specific position with equal priority
+  function willPieceMoveOutOfPosition(
+    pieceId: number,
+    currentOrder: MoveDiagonalOrder,
+  ): boolean {
+    const targetPiece = pieces.find((p) => p.id === pieceId);
+    if (!targetPiece) {
+      return false;
+    }
+    const { priority } = currentOrder;
+
+    // get priority-tied diagonal move for target piece. Only orders in the
+    // current step count: a move in a later step hasn't vacated the square yet
+    const pieceDiagonalMoveOrder = ordersInStep.find(
+      (o): o is Order =>
+        !!o &&
+        o.sourcePieceId === pieceId &&
+        o.type === 'move-diagonal' &&
+        o.priority == priority,
+    );
+
+    if (!pieceDiagonalMoveOrder) {
+      return false;
+    }
+
+    // if there's something there, move is blocked
+    const moveTarget = addDisplacement(
+      targetPiece.position,
+      pieceDiagonalMoveOrder.toTarget,
+    );
+    const blockingPiece = pieces.find((p) => isEqual(p.position, moveTarget));
+
+    return !blockingPiece;
+  }
+
   // return array of "pushes" to be applied
-  function applyMove(order: MoveStraightOrder | MoveDiagonalOrder): Move[] {
+  function applyMove(order: MoveOrder): Move[] {
     const movedPiece = pieces.find((p) => p.id === order.sourcePieceId);
     // piece might be removed prior to action
     if (!movedPiece) {
@@ -382,6 +512,13 @@ export function orderResolver({ G }: { G: GObject }) {
       const newPosition = addDisplacement(movedPiece.position, order.toTarget);
       const maybePiece = pieces.find((p) => isEqual(p.position, newPosition));
       if (maybePiece) {
+        // For diagonal moves, check if the blocking piece will move out of this specific position
+        if (
+          order.type === 'move-diagonal' &&
+          willPieceMoveOutOfPosition(maybePiece.id, order)
+        ) {
+          return [{ id: movedPiece.id, newPosition }];
+        }
         return [];
       }
       return [{ id: movedPiece.id, newPosition }];
@@ -389,7 +526,7 @@ export function orderResolver({ G }: { G: GObject }) {
   }
 
   // return array of "pushes" to be applied
-  function applyPush(order: PushStraightOrder | PushDiagonalOrder): Move[] {
+  function applyPush(order: PushOrder): Move[] {
     const pushingPiece = pieces.find((p) => p.id === order.sourcePieceId);
     // piece might be removed prior to action
     if (!pushingPiece) {
@@ -490,7 +627,7 @@ export function orderResolver({ G }: { G: GObject }) {
     return pushesArray;
   }
 
-  function didMovesCancel(order1: MoveOrder, order2: MoveOrder) {
+  function didMovesCancel(order1: OrderBase, order2: OrderBase) {
     const movedPiece1 = pieces.find((p) => p.id === order1.sourcePieceId);
     if (!movedPiece1) {
       return false;
@@ -510,8 +647,10 @@ export function orderResolver({ G }: { G: GObject }) {
 
     // noinspection RedundantIfStatementJS
     if (targetEachOther || targetSameSquare) {
-      // the moves "bounce", cancel the orders
-      return true;
+      return {
+        targetEachOther,
+        targetSameSquare,
+      };
     }
     return false;
   }
@@ -582,14 +721,17 @@ export function orderResolver({ G }: { G: GObject }) {
   G.history.push(turnHistory);
 
   // assigned priority placement
-  if (G.config.placePriorityAssignment?.beforeTurn) {
+  if (G.config.placePriorityAssignment) {
     G.piecesToPlace = {};
     for (const p of [0, 1]) {
       const numberCurrentPieces = getPieces({
         G,
         playerID: p as 0 | 1,
       }).length;
-      const maxPiecesPerPlayer = 4;
+      // assume this property is optional to keep old games playable (2026-06-22)
+      const maxPiecesPerPlayer = G.config.expectedNumberPieces
+        ? G.config.expectedNumberPieces[p]
+        : 4;
       G.piecesToPlace[p] = Array(maxPiecesPerPlayer - numberCurrentPieces)
         .fill(1)
         .reduce((accumulator: number[]) => {

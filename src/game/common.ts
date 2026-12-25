@@ -1,4 +1,4 @@
-import type { GameState } from '@/game/Game';
+import type { GameState, GameStateHistory } from '@/game/Game';
 import type { Orders } from '@/game/orders';
 import { isNumber } from 'lodash';
 
@@ -42,11 +42,23 @@ export const addDisplacement = (
   return { x: start.x + displacement.x, y: start.y + displacement.y };
 };
 
+export const sumToUnitVector = (vector1: Coordinates, vector2: Coordinates) => {
+  const summed = addDisplacement(vector1, vector2);
+  return {
+    x: Math.sign(summed.x),
+    y: Math.sign(summed.y),
+  };
+};
+
 export const isOppositeVector = (
   vector1: Coordinates,
   vector2: Coordinates,
 ) => {
   return vector1.x === -vector2.x && vector1.y === -vector2.y;
+};
+
+export const isOrthogonal = (vector1: Coordinates, vector2: Coordinates) => {
+  return vector1.x * vector2.x + vector1.y * vector2.y === 0;
 };
 
 export const doesIndexMatchCoordinate = ({
@@ -76,7 +88,7 @@ export function reportError(e: string) {
   console.error(e);
 }
 
-export const getPiece = (G: GameState, id: number) => {
+export const getPiece = (G: GameStateHistory, id: number) => {
   return G.pieces.find((p) => p.id === id);
 };
 
@@ -84,12 +96,13 @@ export const stripSecrets = (
   G: GameState,
   playerID: string | null,
 ): GameState => {
+  // TODO: re-implement spectators seeing pending orders here
   // spectator ID is null
+  const orders: { [key: number]: Orders } = {};
   if (playerID === null) {
-    return G;
+    return { ...G, orders };
   }
   const playerNumber = Number(playerID);
-  const orders: { [key: number]: Orders } = {};
   if ([0, 1].includes(playerNumber)) {
     orders[playerNumber] = G.orders[playerNumber];
   }
