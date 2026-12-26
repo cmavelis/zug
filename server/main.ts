@@ -9,7 +9,6 @@ import { koaBody } from 'koa-body';
 import cron from 'node-cron';
 
 import { decodeToken, encodeToken } from './auth';
-import { type EnhancedMatch } from './types';
 import { type LobbyAPI } from 'boardgame.io/dist/types/src/types';
 import {
   BotMatch,
@@ -30,6 +29,7 @@ import {
 } from './discordBot';
 import { getBotMatchRecap } from './botMatchRecap';
 import { generateGuestUsername } from './guestUser';
+import { listMatches } from './matchList';
 import { getPlayersEnteringPlanning } from './notifications';
 import { resolveTurnChannel } from './notificationPreferences';
 import { registerNotificationRoutes } from './notificationRoutes';
@@ -546,37 +546,23 @@ interface MatchesContext extends Koa.Context {
     matches: LobbyAPI.Match[];
   };
 }
+// Replaces boardgame.io's handler for zug, which queries once per match
 server.router.get(
   '/games/:name',
   async (ctx: MatchesContext, next: (ctx: Koa.Context) => Promise<void>) => {
-    const now = Date.now();
-    console.debug(
-      ctx.params.id,
-      now - Date.now(),
-      'ms: Start of games/:name request',
-    );
     const gameName = ctx.params.name;
     if (gameName !== 'zug') {
       await next(ctx);
       return;
     }
-    await next(ctx);
-    console.debug(ctx.params.id, now - Date.now(), 'ms: awaited next(ctx)');
-
-    // this list already filtered for unlisted matches
-    const matchList = ctx.body.matches as EnhancedMatch[];
-    // add additional data without changing the client library call
-    for (const match of matchList) {
-      const { state } = await db.fetch(match.matchID, {
-        state: true,
-      });
-      match.score = state.G.score;
-      match.turn = state.ctx.turn;
-      match.activePlayers = state.ctx.activePlayers;
-    }
-
-    console.debug(ctx.params.id, now - Date.now(), 'ms: finishing');
-    ctx.body = { matches: matchList };
+    const start = Date.now();
+    const matches = await listMatches(gameName, ctx.query);
+    console.debug(
+      `GET /games/${gameName}: ${matches.length} matches in ${
+        Date.now() - start
+      }ms`,
+    );
+    ctx.body = { matches };
   },
 );
 
