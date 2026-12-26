@@ -1,5 +1,5 @@
 import type { ParsedUrlQuery } from 'querystring';
-import { literal, Op, type WhereOptions } from 'sequelize';
+import { Op, type WhereOptions } from 'sequelize';
 import { Match } from './db';
 import type { EnhancedMatch } from './types';
 
@@ -56,8 +56,8 @@ export const toListedMatch = ({
 });
 
 /**
- * Listed matches plus their score and turn, in a single query. Picks fields out
- * of `state` in the database because whole rows (state, log) are large.
+ * Listed matches plus their score and turn, in a single query. Leaves out
+ * `state` and `log`, which are large and slow to read.
  */
 export const listMatches = async (
   gameName: string,
@@ -74,9 +74,10 @@ export const listMatches = async (
       'unlisted',
       'createdAt',
       'updatedAt',
-      [literal(`"state"->'G'->'score'`), 'score'],
-      [literal(`"state"->'ctx'->'turn'`), 'turn'],
-      [literal(`"state"->'ctx'->'activePlayers'`), 'activePlayers'],
+      // generated from `state`, see 2026-12-26-match-list-columns
+      'score',
+      'turn',
+      'activePlayers',
     ],
     where: buildMatchListWhere(gameName, query),
     raw: true,

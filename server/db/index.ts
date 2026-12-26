@@ -87,8 +87,10 @@ BotMatch.belongsTo(User);
 
 Match.belongsToMany(User, { through: UserMatch });
 User.belongsToMany(Match, { through: UserMatch });
-export const dbInitialized = sequelize
-  .sync()
+// connect() creates the Games table, which other tables and migrations need
+export const dbInitialized = db
+  .connect()
+  .then(() => sequelize.sync())
   .then(async () => {
     console.log('All models synced!');
     await runMigrations(sequelize);
