@@ -5,12 +5,12 @@ name: Deploy smoke test
 on:
   # Railway reports deploys to GitHub as deployments
   deployment_status:
-  # production releases call this from release.yml
+  # release.yml calls this to test production
   workflow_call:
-    inputs:
-      url:
-        type: string
+    secrets:
+      PRODUCTION_URL:
         required: true
+    inputs:
       ref:
         description: Version of the tests to run
         type: string
@@ -25,7 +25,7 @@ on:
 jobs:
   smoke:
     # "zug / " skips deployments that GitHub Actions itself reports
-    if: ${{ inputs.url || (github.event.deployment_status.state == 'success' && startsWith(github.event.deployment.environment, 'zug / ')) }}
+    if: ${{ inputs.url || inputs.ref || (github.event.deployment_status.state == 'success' && startsWith(github.event.deployment.environment, 'zug / ')) }}
     runs-on: ubuntu-latest
     container:
       image: mcr.microsoft.com/playwright:v1.65.2-noble
@@ -34,18 +34,30 @@ jobs:
     - name: Work out the site URL
       env:
         INPUT_URL: ${{ inputs.url }}
+        # only set when called by release.yml
+        RELEASE_REF: ${{ inputs.ref }}
         DEPLOY_ENV: ${{ github.event.deployment.environment }}
+        PRODUCTION_URL: ${{ secrets.PRODUCTION_URL }}
       run: |
         if [ -n "$INPUT_URL" ]; then
           url="$INPUT_URL"
+        elif [ -n "$RELEASE_REF" ]; then
+          url="${PRODUCTION_URL:?Set the repository secret PRODUCTION_URL}"
         else
           # Railway's deployment status links to its dashboard, not the site.
           # Its environment "zug / <env>" is served at zug-<env>.up.railway.app
-          # (zug / dev -> zug-dev, zug / zug-pr-207 -> zug-zug-pr-207).
+          # (zug / dev -> zug-dev, zug / zug-pr-207 -> zug-zug-pr-207), except
+          # production, which only has its own domain.
           case "$DEPLOY_ENV" in
+            "zug / production") url="${PRODUCTION_URL:?Set the repository secret PRODUCTION_URL}" ;;
             "zug / "*) url="https://zug-${DEPLOY_ENV#zug / }.up.railway.app" ;;
             *) echo "::error::Don't know the URL for deployment environment '$DEPLOY_ENV'"; exit 1 ;;
           esac
+        fi
+        if [ "$url" = "$PRODUCTION_URL" ]; then
+          # GitHub only masks the full secret, so mask the bare domain too
+          echo "::add-mask::${url#https://}"
+          echo "IS_PRODUCTION=true" >> "$GITHUB_ENV"
         fi
         echo "Testing $url"
         echo "BASE_URL=$url" >> "$GITHUB_ENV"
@@ -59,7 +71,8 @@ jobs:
     - run: npm ci
     - run: npx playwright test --grep @smoke
     - uses: actions/upload-artifact@v4
-      if: ${{ !cancelled() }}
+      # reports contain the site's address, and anyone can download them
+      if: ${{ !cancelled() && env.IS_PRODUCTION != 'true' }}
       with:
         name: smoke-report
         path: |
