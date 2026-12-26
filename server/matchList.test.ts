@@ -11,7 +11,7 @@ describe('toListedMatch', () => {
     const listed = toListedMatch({
       id: 'm1',
       gameName: 'zug',
-      nextRoomID: null,
+      nextRoomID: 'm2',
       players: {
         0: { id: 0, name: 'alice', credentials: 'secret', isConnected: true },
         1: { id: 1 },
@@ -26,7 +26,7 @@ describe('toListedMatch', () => {
     expect(listed).toEqual({
       matchID: 'm1',
       gameName: 'zug',
-      nextMatchID: null,
+      nextMatchID: 'm2',
       players: [{ id: 0, name: 'alice', isConnected: true }, { id: 1 }],
       createdAt: 1000,
       updatedAt: 2000,

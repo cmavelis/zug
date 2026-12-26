@@ -1,7 +1,26 @@
 import type { ParsedUrlQuery } from 'querystring';
+import type { Server } from 'boardgame.io';
 import { Op, type WhereOptions } from 'sequelize';
 import { Match } from './db';
 import type { EnhancedMatch } from './types';
+
+/** The columns `listMatches` selects from the Games table. */
+type MatchListRow = Pick<
+  EnhancedMatch,
+  | 'gameName'
+  | 'setupData'
+  | 'gameover'
+  | 'unlisted'
+  | 'score'
+  | 'turn'
+  | 'activePlayers'
+> & {
+  id: string;
+  nextRoomID?: string;
+  players: Record<number, Server.PlayerMetadata> | null;
+  createdAt: Date;
+  updatedAt: Date;
+};
 
 const unwrapQuery = (value: string | string[] | undefined) =>
   Array.isArray(value) ? value[0] : value;
@@ -42,7 +61,7 @@ export const toListedMatch = ({
   createdAt,
   updatedAt,
   ...row
-}): EnhancedMatch => ({
+}: MatchListRow): EnhancedMatch => ({
   ...row,
   matchID: id,
   nextMatchID: nextRoomID,
@@ -63,7 +82,8 @@ export const listMatches = async (
   gameName: string,
   query: ParsedUrlQuery,
 ): Promise<EnhancedMatch[]> => {
-  const rows = await Match.findAll({
+  // raw rows are plain objects, but Sequelize types them as model instances
+  const rows = (await Match.findAll({
     attributes: [
       'id',
       'gameName',
@@ -81,6 +101,6 @@ export const listMatches = async (
     ],
     where: buildMatchListWhere(gameName, query),
     raw: true,
-  });
+  })) as unknown as MatchListRow[];
   return rows.map(toListedMatch);
 };
