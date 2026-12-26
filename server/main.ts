@@ -737,6 +737,8 @@ server.router.post('/games/:name/:id/poke', koaBody(), async (ctx) => {
   }
 });
 
+// don't take requests until migrations have run
+await dbInitialized;
 server.run(Number(process.env.PORT) || 8000, () => {
   server.app.use(
     async (ctx: any, next: any) =>

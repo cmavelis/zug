@@ -1,7 +1,26 @@
 import type { ParsedUrlQuery } from 'querystring';
-import { literal, Op, type WhereOptions } from 'sequelize';
+import type { Server } from 'boardgame.io';
+import { Op, type WhereOptions } from 'sequelize';
 import { Match } from './db';
 import type { EnhancedMatch } from './types';
+
+/** The columns `listMatches` selects from the Games table. */
+type MatchListRow = Pick<
+  EnhancedMatch,
+  | 'gameName'
+  | 'setupData'
+  | 'gameover'
+  | 'unlisted'
+  | 'score'
+  | 'turn'
+  | 'activePlayers'
+> & {
+  id: string;
+  nextRoomID?: string;
+  players: Record<number, Server.PlayerMetadata> | null;
+  createdAt: Date;
+  updatedAt: Date;
+};
 
 const unwrapQuery = (value: string | string[] | undefined) =>
   Array.isArray(value) ? value[0] : value;
@@ -42,7 +61,7 @@ export const toListedMatch = ({
   createdAt,
   updatedAt,
   ...row
-}): EnhancedMatch => ({
+}: MatchListRow): EnhancedMatch => ({
   ...row,
   matchID: id,
   nextMatchID: nextRoomID,
@@ -56,14 +75,15 @@ export const toListedMatch = ({
 });
 
 /**
- * Listed matches plus their score and turn, in a single query. Picks fields out
- * of `state` in the database because whole rows (state, log) are large.
+ * Listed matches plus their score and turn, in a single query. Leaves out
+ * `state` and `log`, which are large and slow to read.
  */
 export const listMatches = async (
   gameName: string,
   query: ParsedUrlQuery,
 ): Promise<EnhancedMatch[]> => {
-  const rows = await Match.findAll({
+  // raw rows are plain objects, but Sequelize types them as model instances
+  const rows = (await Match.findAll({
     attributes: [
       'id',
       'gameName',
@@ -74,12 +94,13 @@ export const listMatches = async (
       'unlisted',
       'createdAt',
       'updatedAt',
-      [literal(`"state"->'G'->'score'`), 'score'],
-      [literal(`"state"->'ctx'->'turn'`), 'turn'],
-      [literal(`"state"->'ctx'->'activePlayers'`), 'activePlayers'],
+      // generated from `state`, see 2026-12-26-match-list-columns
+      'score',
+      'turn',
+      'activePlayers',
     ],
     where: buildMatchListWhere(gameName, query),
     raw: true,
-  });
+  })) as unknown as MatchListRow[];
   return rows.map(toListedMatch);
 };

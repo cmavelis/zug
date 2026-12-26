@@ -10,6 +10,7 @@ To change an existing table, such as adding a column:
 
 1. Add the column to the model in `server/db/index.ts`, so `sync()` creates it on a fresh database.
 2. Add `server/db/migrations/<date>-<what>.ts` exporting `up` and `down`, and list it in `server/db/migrations/index.ts`. Because of step 1, `up` must skip work that's already done.
+   `Games` belongs to bgio-postgres, so it has no model to edit: only a migration can add columns to it.
 3. Never edit or rename a migration that has run in production; write a new one.
 
 `npm run db:migrate -- pending` lists migrations that haven't run, and `up`, `down` and `executed` work too (`--help` for more). It uses the same `DATABASE_URL` as the server.
