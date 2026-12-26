@@ -2,6 +2,9 @@ import { expect, test } from './helpers';
 
 test.use({
   firstVisit: true,
+  // reloading while Clerk starts up cancels its requests, which WebKit reports
+  // as an uncaught "Load failed"
+  blockClerk: true,
   // these tests load the site repeatedly; once the service worker controls the
   // page, WebKit requests can get past the Clerk block in helpers.ts
   serviceWorkers: 'block',

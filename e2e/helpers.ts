@@ -29,15 +29,15 @@ const IGNORED_ERRORS = [
 ];
 
 /**
- * Block Clerk (local runs) and record uncaught errors and console errors.
+ * Block Clerk (always in local runs) and record uncaught errors and console errors.
  * Call `assertNoErrors()` at the end of a test; the `page` fixture below
  * does that automatically.
  */
 export const instrumentContext = async (
   context: BrowserContext,
-  { firstVisit = false } = {},
+  { firstVisit = false, blockClerk = !isRemote } = {},
 ) => {
-  if (!isRemote) {
+  if (blockClerk) {
     // the app then runs signed-out and uses guest accounts
     await context.route(
       (url) => isClerkURL(url),
@@ -87,13 +87,20 @@ export const instrumentContext = async (
   };
 };
 
-export const test = base.extend<{ firstVisit: boolean; errorCheck: void }>({
+export const test = base.extend<{
+  firstVisit: boolean;
+  blockClerk: boolean;
+  errorCheck: void;
+}>({
   // true: the browser hasn't dismissed the welcome page
   firstVisit: [false, { option: true }],
+  // true: block Clerk even when testing a deploy
+  blockClerk: [!isRemote, { option: true }],
   errorCheck: [
-    async ({ context, firstVisit }, use) => {
+    async ({ context, firstVisit, blockClerk }, use) => {
       const { assertNoErrors } = await instrumentContext(context, {
         firstVisit,
+        blockClerk,
       });
       await use();
       assertNoErrors();
