@@ -55,4 +55,6 @@ The **Deploy smoke test** workflow runs them when GitHub receives a successful
 deployment status, and can be run by hand with a URL. Railway's deployment
 status only links to its dashboard, so the workflow builds the site URL from the
 environment name: `zug / <env>` is tested at `https://zug-<env>.up.railway.app`
-(e.g. `zug-dev`, `zug-zug-pr-207`). If Railway domains change, update that step.
+(e.g. `zug-dev`, `zug-zug-pr-207`), except production, which is tested at
+the `PRODUCTION_URL` repository secret. Production runs don't upload a report, since
+it would show that address; run the tests locally to debug a failure. If Railway domains change, update that step.

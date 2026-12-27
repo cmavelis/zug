@@ -1,0 +1,108 @@
+# Publishing a GitHub Release deploys its tag to production.
+# See docs/releasing.md.
+name: Release to production
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to deploy, e.g. to roll back
+        required: true
+
+permissions:
+  contents: read
+  actions: read
+
+# never run two production deploys at once
+concurrency:
+  group: release-production
+  cancel-in-progress: false
+
+env:
+  TAG: ${{ inputs.tag || github.event.release.tag_name }}
+  # a secret, so public logs don't show the address
+  SITE_URL: ${{ secrets.PRODUCTION_URL }}
+
+jobs:
+  deploy:
+    if: ${{ !github.event.release.prerelease }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # RAILWAY_TOKEN is a secret of this GitHub environment
+    environment: production
+    steps:
+    - name: Check the production URL is set
+      run: |
+        if [ -z "$SITE_URL" ]; then
+          echo "::error::Add the repository secret PRODUCTION_URL, see docs/releasing.md"
+          exit 1
+        fi
+        # GitHub only masks the full secret, so mask the bare domain too
+        echo "::add-mask::${SITE_URL#https://}"
+    - uses: actions/checkout@v4
+      with:
+        ref: refs/tags/${{ inputs.tag || github.event.release.tag_name }}
+        # full history, to check the tag is on main
+        fetch-depth: 0
+        persist-credentials: false
+    - name: Check the tag is on main
+      run: |
+        if ! git merge-base --is-ancestor HEAD origin/main; then
+          echo "::error::$TAG is not on main"
+          exit 1
+        fi
+    - name: Check CI passed
+      # a rollback goes to a version that was already released
+      if: ${{ github.event_name == 'release' }}
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        sha=$(git rev-parse HEAD)
+        passed=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow node.js.yml \
+          --commit "$sha" --event push --status success --json databaseId --jq length)
+        if [ "$passed" -eq 0 ]; then
+          echo "::error::CI hasn't passed on main for $sha. Wait for it, then re-run this job."
+          exit 1
+        fi
+    - name: Stamp the version
+      # served at /version.json, so the last step can tell when it's live
+      run: |
+        jq -n --arg tag "$TAG" --arg sha "$(git rev-parse HEAD)" \
+          --arg run "$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" \
+          '{tag: $tag, sha: $sha, run: $run}' | tee public/version.json
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 24.x
+    - name: Deploy to Railway
+      env:
+        RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+      run: |
+        if [ -z "$RAILWAY_TOKEN" ]; then
+          echo "::error::Add RAILWAY_TOKEN to the production environment, see docs/releasing.md"
+          exit 1
+        fi
+        npx --yes @railway/cli@5.91.2 up --ci --service zug
+    - name: Wait for the new version to be live
+      run: |
+        expected="$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+        for _ in $(seq 60); do
+          # versions without the file serve index.html here, which isn't JSON
+          live=$(curl -sf -m 10 "$SITE_URL/version.json" | jq -r .run 2>/dev/null || true)
+          if [ "$live" = "$expected" ]; then
+            echo "$TAG is live"
+            exit 0
+          fi
+          sleep 5
+        done
+        echo "::error::$TAG isn't live after 5 minutes, check the Railway logs"
+        exit 1
+
+  smoke:
+    needs: deploy
+    uses: ./.github/workflows/deploy-smoke.yml
+    with:
+      ref: refs/tags/${{ inputs.tag || github.event.release.tag_name }}
+    secrets:
+      PRODUCTION_URL: ${{ secrets.PRODUCTION_URL }}
