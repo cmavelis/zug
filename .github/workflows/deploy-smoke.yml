@@ -71,8 +71,7 @@ jobs:
     - run: npm ci
     - run: npx playwright test --grep @smoke
     - uses: actions/upload-artifact@v4
-      # reports contain the site's address, and anyone can download them
-      if: ${{ !cancelled() && env.IS_PRODUCTION != 'true' }}
+      if: ${{ !cancelled() }}
       with:
         name: smoke-report
         path: |
