@@ -190,6 +190,9 @@ describe('PracticeMatch history controls', () => {
       for (let i = 0; i < steps; i++) await forward(wrapper).trigger('click');
       expect(label(wrapper)).toBe('Current turn');
       expect(forward(wrapper).attributes('disabled')).toBeDefined();
+      // no halo while planning, though the turn hasn't been replayed yet
+      expect(replay(wrapper).classes()).toContain('unseen');
+      expect(haloed(wrapper)).toBe(false);
 
       // and back again lands on the last turn's final step
       await back(wrapper).trigger('click');

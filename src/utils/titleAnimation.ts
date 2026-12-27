@@ -1,20 +1,19 @@
 const originalDocumentTitle = import.meta.env.VITE_APP_TITLE || 'zug';
-let interval1: string | number | NodeJS.Timeout | undefined,
-  interval2: string | number | NodeJS.Timeout | undefined;
+const TITLE_SWAP_MS = 1250;
+let swapInterval: ReturnType<typeof setInterval> | undefined;
 
+/** alternate the tab's title with `newTitle` until stopped */
 export const startTitleNotification = (newTitle: string) => {
-  interval1 = setInterval(() => {
-    document.title = newTitle;
-  }, 2500);
-  setTimeout(() => {
-    interval2 = setInterval(() => {
-      document.title = originalDocumentTitle;
-    }, 2500);
-  }, 1250);
+  // only one runs at a time, so a single stop always ends it
+  stopTitleNotification();
+  let showingNew = false;
+  swapInterval = setInterval(() => {
+    showingNew = !showingNew;
+    document.title = showingNew ? newTitle : originalDocumentTitle;
+  }, TITLE_SWAP_MS);
 };
 
 export const stopTitleNotification = () => {
-  clearInterval(interval1);
-  clearInterval(interval2);
+  clearInterval(swapInterval);
   document.title = originalDocumentTitle;
 };

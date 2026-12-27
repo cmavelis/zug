@@ -104,6 +104,7 @@ watch(playerID, () => {
 
 onUnmounted(() => {
   matchClientOne.client.stop();
+  stopTitleNotification();
 });
 
 const gameState: ReactiveGameState = shallowReactive({
@@ -291,11 +292,14 @@ getNotificationSound(store.zugUsername).then((notificationSound) => {
   watch(
     () => gamePhase.value,
     (newPhase, oldPhase) => {
-      if (newPhase !== oldPhase && oldPhase === 'resolution') {
+      if (newPhase === 'planning' && oldPhase === 'resolution') {
         if (!windowHasFocus.value) {
           if (soundEnabled.value) audio.play().catch(() => {});
           startTitleNotification('Your turn!');
         }
+      } else if (newPhase !== 'planning') {
+        // turn taken or game over, even if the page never saw itself focused
+        stopTitleNotification();
       }
     },
   );

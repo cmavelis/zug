@@ -213,6 +213,59 @@ describe('BoardComponent: after a turn resolves', () => {
   }
 });
 
+describe('BoardComponent: place button hints', () => {
+  // each player has one piece on the board, with its order given, and three
+  // to place
+  const placingTurn = gameWithSetupData({
+    config: {
+      ...DEFAULT_ZUG_CONFIG,
+      expectedNumberOrders: { 0: 1, 1: 1 },
+    },
+    initialState: {
+      boardNotation: zb`
+        |--|--|--|--|
+        |--|--|--|b1|
+        |a1|--|--|--|
+        |--|--|--|--|
+      `,
+      orderNotation: 'a1mN,b1mS',
+    },
+  });
+  // the game only fills these in once a piece has left the board
+  const withPiecesToPlace = (G: GObject): GObject => ({
+    ...G,
+    piecesToPlace: { 0: [2, 3, 4], 1: [2, 3, 4] },
+  });
+  const placeButtons = (wrapper: VueWrapper) =>
+    wrapper.findAll('.place-button-group button');
+  const haloedButtons = (wrapper: VueWrapper) =>
+    placeButtons(wrapper).filter((b) => b.classes().includes('halo-box'));
+
+  it.each([0, 1] as const)(
+    'player %s: stop once the turn is locked in',
+    async (playerID) => {
+      const client = createClient(placingTurn, playerID);
+      const wrapper = mountBoard(client, playerID, withPiecesToPlace);
+      expect(placeButtons(wrapper)).toHaveLength(3);
+      expect(haloedButtons(wrapper)).toHaveLength(3);
+
+      client.moves.endTurn();
+      const { G, ctx } = client.getState() as unknown as {
+        G: GObject;
+        ctx: Ctx;
+      };
+      expect(ctx.activePlayers?.[playerID]).toBe('resolution');
+      await wrapper.setProps({ state: withPiecesToPlace(G), ctx });
+
+      expect(placeButtons(wrapper)).toHaveLength(3);
+      expect(haloedButtons(wrapper)).toHaveLength(0);
+      for (const button of placeButtons(wrapper)) {
+        expect(button.attributes('disabled')).toBeDefined();
+      }
+    },
+  );
+});
+
 describe('BoardComponent: tutorials', () => {
   const tutorials: [string, ZugGameObject, 0 | 1, number][] = [
     ['one move', oneMoveTutorial, 0, 1],

@@ -71,12 +71,6 @@ const piecesToPlace = computed(
       ? getNumberPiecesMissing(props.state, props.playerID)
       : 0) - flatOrders.value.filter((order) => order.type === 'place').length,
 );
-// the board takes input only on the live turn of an unfinished game: not
-// while viewing history, and not once the game is over
-const canInteract = computed(() => props.isActiveTurn && !props.ctx.gameover);
-watch(canInteract, (can) => {
-  if (!can) clearAction();
-});
 const gamePhase = computed(() => {
   if (props.ctx.activePlayers && typeof props.playerID === 'number') {
     return props.ctx.activePlayers[props.playerID] || '?';
@@ -84,6 +78,21 @@ const gamePhase = computed(() => {
     return 'end';
   }
 });
+// the board takes input only while its player is planning the live turn: not
+// while viewing history, once they've ended their turn, or once the game is over
+const canInteract = computed(
+  () =>
+    props.isActiveTurn && !props.ctx.gameover && gamePhase.value === 'planning',
+);
+watch(canInteract, (can) => {
+  if (!can) clearAction();
+});
+const canPlace = (piecePriority: number) =>
+  canInteract.value &&
+  piecesToPlace.value > 0 &&
+  !flatOrders.value.some(
+    (o) => 'newPiecePriority' in o && o.newPiecePriority === piecePriority,
+  );
 const canEndTurn = computed(() => {
   if (gamePhase.value !== 'planning') {
     return false;
@@ -499,16 +508,7 @@ onUnmounted(() => {
               v-for="piecePriority in piecesToPlaceSorted[0]"
               :key="piecePriority"
               :piece-priority="piecePriority"
-              :disabled="
-                !canInteract ||
-                props.playerID !== 0 ||
-                piecesToPlace === 0 ||
-                flatOrders.some((o) => {
-                  if ('newPiecePriority' in o) {
-                    return o.newPiecePriority === piecePriority;
-                  }
-                })
-              "
+              :disabled="!canPlace(piecePriority)"
               :selected="
                 selectedAction === 'place' &&
                 pieceToPlace === piecePriority &&
@@ -516,7 +516,7 @@ onUnmounted(() => {
               "
               :class="{
                 'player-one-piece': true,
-                'halo-box': canInteract,
+                'halo-box': canPlace(piecePriority),
               }"
               @click="handlePlaceButtonClick(piecePriority)"
             />
@@ -535,16 +535,7 @@ onUnmounted(() => {
               v-for="piecePriority in piecesToPlaceSorted[1]"
               :key="piecePriority"
               :piece-priority="piecePriority"
-              :disabled="
-                !canInteract ||
-                props.playerID !== 1 ||
-                piecesToPlace === 0 ||
-                flatOrders.some((o) => {
-                  if ('newPiecePriority' in o) {
-                    return o.newPiecePriority === piecePriority;
-                  }
-                })
-              "
+              :disabled="!canPlace(piecePriority)"
               :selected="
                 selectedAction === 'place' &&
                 pieceToPlace === piecePriority &&
@@ -552,7 +543,7 @@ onUnmounted(() => {
               "
               :class="{
                 'player-two-piece': true,
-                'halo-box': canInteract,
+                'halo-box': canPlace(piecePriority),
               }"
               @click="handlePlaceButtonClick(piecePriority)"
             />
