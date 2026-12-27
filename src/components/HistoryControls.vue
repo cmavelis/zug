@@ -43,15 +43,19 @@ const lastTurnSeen = computed(() => {
   }
   return props.gameState.G.players?.[props.playerID]?.seenLatestTurn ?? true;
 });
+// on the live turn the board has its own halos, so this one stays out of the
+// way there (the replay button is still filled in until the turn is watched)
+const showHalo = computed(
+  () =>
+    !lastTurnSeen.value &&
+    (!isActiveTurn.value || Boolean(props.gameState.ctx.gameover)),
+);
 </script>
 
 <template>
   <div class="history-controls">
     <span class="history-label">{{ label }}</span>
-    <span
-      class="p-buttonset history-buttons"
-      :class="{ 'halo-box': !lastTurnSeen }"
-    >
+    <span class="p-buttonset history-buttons" :class="{ 'halo-box': showHalo }">
       <Button
         label="Prev turn"
         icon="pi pi-step-backward"
