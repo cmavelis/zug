@@ -1,22 +1,32 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { RouterLink, onBeforeRouteLeave, useRouter } from 'vue-router';
+import {
+  RouterLink,
+  onBeforeRouteLeave,
+  useRoute,
+  useRouter,
+} from 'vue-router';
 
-import { dismissWelcome, useAccountWelcome } from '@/composables/useWelcome';
+import { openLobbyForVisit, useAccountWelcome } from '@/composables/useWelcome';
 import ExampleTurn from '@/components/ExampleTurn.vue';
 
 const router = useRouter();
+// sent here from the home page, rather than opening /welcome directly
+const wasRedirected = useRoute().redirectedFrom?.name === 'home';
 const { accountDismissed } = useAccountWelcome();
 
-// following any link from here counts as dismissing the page
-onBeforeRouteLeave(() => dismissWelcome());
+// "Find a match" has to reach the lobby, though the page isn't dismissed until
+// a match starts
+onBeforeRouteLeave((to) => {
+  if (to.name === 'home') openLobbyForVisit();
+});
 
 // Clerk loads after the page does, so a signed-in user on a new device can
-// land here before we know they've already dismissed it
+// be sent here before we know they've already dismissed it
 watch(
   accountDismissed,
   (isDismissed) => {
-    if (isDismissed) router.replace({ name: 'home' });
+    if (isDismissed && wasRedirected) router.replace({ name: 'home' });
   },
   { immediate: true },
 );

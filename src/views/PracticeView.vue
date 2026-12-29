@@ -5,6 +5,7 @@ import InputNumber from 'primevue/inputnumber';
 import SelectButton from 'primevue/selectbutton';
 import TutorialNav from '@/components/TutorialNav.vue';
 import PracticeMatch from '@/components/PracticeMatch.vue';
+import { dismissWelcome } from '@/composables/useWelcome';
 import { DEFAULT_POINTS_TO_WIN } from '@/game/Game';
 import type { BotLevel } from '@/game/bot';
 
@@ -26,7 +27,10 @@ watch(pointsToWin, (p) => p && localStorage.setItem(POINTS_KEY, String(p)));
 
 // bump to mount a fresh match; 0 = setup screen
 const gameKey = ref(0);
-const startGame = () => gameKey.value++;
+const startGame = () => {
+  dismissWelcome();
+  gameKey.value++;
+};
 const backToSetup = () => (gameKey.value = 0);
 </script>
 

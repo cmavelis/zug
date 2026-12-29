@@ -19,6 +19,15 @@ const readSetting = () => {
 // shared between the router guard, the welcome page and the account sync
 const dismissed = ref(readSetting());
 
+// in memory only: the lobby was opened from the welcome page during this visit
+let lobbyOpened = false;
+
+/** Lets the home page show the lobby until the page is next loaded. */
+export const openLobbyForVisit = () => {
+  lobbyOpened = true;
+};
+
+/** Hides the welcome page for good. Called when a match or bot game starts. */
 export const dismissWelcome = () => {
   dismissed.value = true;
   try {
@@ -28,8 +37,12 @@ export const dismissWelcome = () => {
   }
 };
 
-/** Guests have already played, so they aren't first-time visitors. */
-export const shouldShowWelcome = () => !dismissed.value && !getGuestData();
+/**
+ * Whether the home page should send the visitor to the welcome page. Guests
+ * have already played, so they aren't first-time visitors.
+ */
+export const shouldShowWelcome = () =>
+  !dismissed.value && !lobbyOpened && !getGuestData();
 
 /** Whether the signed-in user has dismissed the welcome page, on any device. */
 export const useAccountWelcome = () => {
