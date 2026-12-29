@@ -44,6 +44,20 @@ describe('signed out', () => {
     expect((await loadPage()).shouldShowWelcome()).toBe(false);
   });
 
+  it('opens the lobby for this visit only', async () => {
+    const first = await loadPage();
+    first.openLobbyForVisit();
+    expect(first.shouldShowWelcome()).toBe(false);
+    expect((await loadPage()).shouldShowWelcome()).toBe(true);
+  });
+
+  it('is dismissed by taking a seat in a match', async () => {
+    const { shouldShowWelcome } = await loadPage();
+    const { setMatchData } = await import('./useMatch');
+    setMatchData('match-1', { token: 't', playerID: 0 });
+    expect(shouldShowWelcome()).toBe(false);
+  });
+
   it('skips returning guests', async () => {
     localStorage.setItem(
       'zug-guest-user',

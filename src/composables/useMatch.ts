@@ -6,6 +6,7 @@ import router from '@/router';
 import { useClerkUser } from '@/composables/useClerkUser';
 import { getServerURL } from '@/utils';
 import { useUser } from '@/composables/useUser';
+import { dismissWelcome } from '@/composables/useWelcome';
 
 export const navigateToMatch = async (matchID: string) => {
   try {
@@ -28,6 +29,8 @@ export interface LocalStorageMatch {
 
 export const setMatchData = (matchID: string, payload: LocalStorageMatch) => {
   localStorage.setItem(matchID, JSON.stringify(payload));
+  // having a seat in a match means they're past the introduction
+  dismissWelcome();
 };
 
 export const getMatchData = (matchID: string): LocalStorageMatch | null => {

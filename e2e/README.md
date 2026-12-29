@@ -9,7 +9,7 @@ Playwright tests against the production build served by the real server
 | `practice.spec.ts`  | A turn against the bot, then the history controls below the board     |
 | `tutorials.spec.ts` | Tutorials 1 and 2 solved by clicking through the board UI             |
 | `pages.spec.ts`     | Lobby, How To Play, About load                                        |
-| `welcome.spec.ts`   | First visits get the welcome page until it's dismissed                |
+| `welcome.spec.ts`   | First visits get the welcome page until a match or bot game starts    |
 
 Every test fails on an uncaught error or `console.error` in the browser (see
 `IGNORED_ERRORS` in `helpers.ts` for the exceptions). Clerk is blocked, so the
