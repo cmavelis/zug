@@ -30,6 +30,7 @@ import {
   startTitleNotification,
   stopTitleNotification,
 } from '@/utils/titleAnimation';
+import GuestJoinForm from '@/components/GuestJoinForm.vue';
 import MatchInvite from '@/components/MatchInvite.vue';
 import ScoreBar, { type ScoreBarPlayer } from '@/components/ScoreBar.vue';
 import { useMatch } from '@/composables/useMatch';
@@ -269,7 +270,7 @@ const players = computed(
       name: matchData.value?.[id]?.name ?? `player ${id + 1}`,
       online: Boolean(matchData.value?.[id]?.isConnected),
       isYou: playerID.value === id,
-      // signed-in players know their name; a guest's is random
+      // signed-in players know their name; a guest's may be random
       tag: playerID.value === id && userType.value === 'guest' ? 'you' : '',
     })) as [ScoreBarPlayer, ScoreBarPlayer],
 );
@@ -310,10 +311,12 @@ getNotificationSound(store.zugUsername).then((notificationSound) => {
   <main v-if="!gameStateLoaded">Loading...</main>
   <main v-else>
     <div v-if="canJoin">
-      <Button
-        :label="`Join${clerkUsername ? '' : ' as guest'}`"
-        @click="handleJoin"
-      ></Button>
+      <Button v-if="clerkUsername" label="Join" @click="handleJoin" />
+      <GuestJoinForm
+        v-else
+        :joining="joinStatus === 'loading'"
+        @join="handleJoin"
+      />
       <p>{{ joinStatus }}</p>
     </div>
     <div class="player-info">

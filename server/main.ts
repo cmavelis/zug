@@ -28,7 +28,11 @@ import {
   sendDiscordDM,
 } from './discordBot';
 import { getBotMatchRecap } from './botMatchRecap';
-import { generateGuestUsername } from './guestUser';
+import {
+  generateGuestUsername,
+  parseGuestName,
+  renameGuest,
+} from './guestUser';
 import { listMatches } from './matchList';
 import { getPlayersEnteringPlanning } from './notifications';
 import { resolveTurnChannel } from './notificationPreferences';
@@ -296,8 +300,9 @@ const getUserFromAuthHeader = async (authHeader?: string) => {
   }
 };
 
-// Whether a seat name belongs to this user. User.name is fixed at registration
-// and stays reserved, but clients join using their current Clerk username.
+// Whether a seat name belongs to this user. An account's User.name is fixed at
+// registration and stays reserved, but clients join using their current Clerk
+// username. Guests can rename, which renames their seats too (renameGuest).
 const isUsersName = async (user, name: string) => {
   const owner = await User.findOne({ where: { name } });
   if (owner) return owner.id === user.id;
@@ -426,6 +431,30 @@ server.router.post(
     };
   },
 );
+
+// body: { name }, the part after "guest."
+server.router.put('/api/guest/name', koaBody(), async (ctx) => {
+  const user = await getUserFromAuthHeader(ctx.request.headers.authorization);
+  if (!user) {
+    ctx.throw(401, 'Invalid authentication token');
+  }
+  if (!user.isGuest) {
+    ctx.throw(403, 'Only guests can change their name here');
+  }
+  const parsed = parseGuestName(ctx.request.body?.name);
+  if ('error' in parsed) {
+    ctx.throw(400, parsed.error);
+  }
+  try {
+    await renameGuest(sequelize, user, parsed.name);
+  } catch (error) {
+    if (error.name === 'SequelizeUniqueConstraintError') {
+      ctx.throw(409, 'That name is taken');
+    }
+    throw error;
+  }
+  ctx.body = { userID: parsed.name };
+});
 
 server.router.get('/api/push/public-key', async (ctx) => {
   const publicKey = getVapidPublicKey();

@@ -38,8 +38,8 @@ const accountMenuItems = computed<MenuItem[]>(() => [
       }),
   },
   {
-    label: 'Notification settings',
-    icon: 'pi pi-bell',
+    label: 'Name and settings',
+    icon: 'pi pi-cog',
     // push subscriptions need an identity, so only guests can use settings
     visible: userType.value === 'guest',
     command: () => router.push('/settings'),

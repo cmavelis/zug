@@ -6,6 +6,7 @@ Playwright tests against the production build served by the real server
 | Spec                | Covers                                                                |
 | ------------------- | --------------------------------------------------------------------- |
 | `match.spec.ts`     | Two guests create, join and play a turn; a spectator steps through it |
+| `guestName.spec.ts` | A guest renames themselves and keeps their seat in a match              |
 | `practice.spec.ts`  | A turn against the bot, then the history controls below the board     |
 | `tutorials.spec.ts` | Tutorials 1 and 2 solved by clicking through the board UI             |
 | `pages.spec.ts`     | Lobby, How To Play, About load                                        |

@@ -32,7 +32,7 @@ vi.mock('@clerk/vue', () => ({
   useClerk: () => ref({ openUserProfile }),
 }));
 vi.mock('@/composables/useUser', () => ({
-  useUser: () => ({ userType, userName: ref('ana') }),
+  useUser: () => ({ userType, userName: ref('ana'), renameGuest: vi.fn() }),
 }));
 vi.mock('@/composables/useToast', () => ({
   useToast: () => ({ add: toastAdd }),

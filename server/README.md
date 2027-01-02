@@ -15,6 +15,10 @@ To change an existing table, such as adding a column:
 
 `npm run db:migrate -- pending` lists migrations that haven't run, and `up`, `down` and `executed` work too (`--help` for more). It uses the same `DATABASE_URL` as the server.
 
+## Guest names
+
+Guests start as `guest.` plus a random ID and can replace the part after the dot on the Settings page or when joining a match from its link (`PUT /api/guest/name`). The prefix keeps guests apart from accounts, since Clerk usernames can't contain a `.`, and the unique constraint on `User.name` keeps them apart from each other. Names are checked for profanity with [obscenity](https://github.com/jo3-l/obscenity). Renaming also updates the copy of the name stored in each of the guest's matches.
+
 ## Notification preferences
 
 On the Settings page, users pick one channel for each kind of notification:

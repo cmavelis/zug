@@ -22,6 +22,11 @@ export const getGuestData = (): LocalStorageGuest | null => {
 // shared so every component sees a guest as soon as one is created
 const guestData = ref(getGuestData());
 
+// and when another tab creates or renames the guest
+window.addEventListener('storage', (event) => {
+  if (event.key === guestKey) guestData.value = getGuestData();
+});
+
 export const useUser = () => {
   const { clerkUsername } = useClerkUser();
   const { isSignedIn } = useAuth();
@@ -57,6 +62,30 @@ export const useUser = () => {
     return formattedData;
   };
 
+  /**
+   * Creates the guest first if needed. `name` is the part after "guest."; the
+   * server's errors are for people.
+   */
+  const renameGuest = async (name: string) => {
+    const guest = guestData.value ?? (await createNewGuest());
+    const res = await fetch('/api/guest/name', {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${guest.token}`,
+      },
+      body: JSON.stringify({ name }),
+    });
+    if (!res.ok) {
+      const message = res.status < 500 && (await res.text());
+      throw new Error(message || `Failed to change name (${res.status})`);
+    }
+    const { userID } = await res.json();
+    const renamed = { ...guest, id: userID as string };
+    guestData.value = renamed;
+    setGuestData(renamed);
+  };
+
   const userName = computed(() => clerkUsername.value || guestData.value?.id);
 
   const userType = computed<UserType>(() => {
@@ -64,7 +93,14 @@ export const useUser = () => {
     return guestData.value ? 'guest' : 'anonymous';
   });
 
-  return { guestData, setGuestData, createNewGuest, userName, userType };
+  return {
+    guestData,
+    setGuestData,
+    createNewGuest,
+    renameGuest,
+    userName,
+    userType,
+  };
 };
 const setGuestData = (payload: LocalStorageGuest) => {
   localStorage.setItem(guestKey, JSON.stringify(payload));
