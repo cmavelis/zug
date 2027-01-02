@@ -15,6 +15,7 @@ import {
   useReplaySpeed,
 } from '@/composables/useReplaySpeed';
 import { getNotificationSound } from '@/utils/notificationSound';
+import GuestNameForm from '@/components/GuestNameForm.vue';
 import { useUser } from '@/composables/useUser';
 import { safeReturnPath, signUpRedirectUrl } from '@/utils/signUp';
 
@@ -309,6 +310,8 @@ const sendTest = async () => {
     </section>
 
     <template v-else>
+      <GuestNameForm v-if="userType === 'guest'" />
+
       <section>
         <h2>Notifications</h2>
         <p v-if="loadFailed" class="status">
